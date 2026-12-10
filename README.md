@@ -2,7 +2,7 @@
 
 Automatically check, run and release **SAS 9.4** programs written by many developers — with a pull-request pipeline that catches coding-standard violations, log errors and broken dependencies *before* anything reaches a release.
 
-> **Where this stands.** The pipeline was built and tested as a pilot on **GitLab CI/CD** with a self-hosted Windows runner that has SAS 9.4. The screenshots below come from that pilot. The repository's GitHub Actions workflow is a port of the same design; it has not been run on GitHub yet, so no GitHub screenshots are shown.
+> **Where this stands.** The pipeline was built and tested as a pilot on **GitLab CI/CD** with a self-hosted Windows runner that has SAS 9.4. The screenshots below come from that pilot. This repository contains the **GitHub Actions port** of the same pipeline (workflow, lint script, SAS runner script, baseline programs and the script that plays the ten developers). It has not yet been run end to end with SAS on GitHub, so no GitHub screenshots are shown. See [Moving the SAS CI/CD pilot from GitLab to GitHub](docs/moving-from-gitlab-to-github.md) for the set-up steps.
 
 ## Introduction
 
@@ -119,17 +119,32 @@ The pilot programs are deliberately small (`sashelp.class`). The same lint and r
 - unit tests with `PROC COMPARE` against saved expected datasets, and "independent calculation" checks that compute a key estimate two ways;
 - a reproducible ODS report produced by the pipeline.
 
-## GitLab → GitHub mapping
+## Repository contents
 
-| GitLab pilot | GitHub equivalent |
+| Path | Purpose |
 | --- | --- |
-| `.gitlab-ci.yml` | `.github/workflows/*.yml` (GitHub Actions) |
+| `.github/workflows/sas-ci.yml` | The pipeline (GitHub Actions) |
+| `ci/lint_sas.py` | Lint rules R1–R5 |
+| `ci/run_sas.ps1` | Runs all programs in one SAS session and reads the log |
+| `01_prep.sas`, `02_bmi.sas` | Baseline SAS programs (sample data `sashelp.class`) |
+| `tools/simulate_team.py` | Plays the ten developers through the GitHub API |
+| `docs/moving-from-gitlab-to-github.md` | GitLab → GitHub mapping, set-up steps, how to run the ten developers |
+
+## From GitLab to GitHub
+
+The SAS side is unchanged; only the pipeline file and the developer simulator are platform-specific.
+
+| GitLab pilot | GitHub version |
+| --- | --- |
+| `.gitlab-ci.yml` | `.github/workflows/sas-ci.yml` |
 | Merge request | Pull request |
-| Protected `main` + "Pipelines must succeed" | Branch protection / ruleset with required status checks |
+| Protected `main` + "Pipelines must succeed" | Branch protection with required status checks |
 | Runner tags `sas, windows` | Self-hosted runner labels `self-hosted, windows, sas` |
 | CI/CD variables (`SAS_RUNNER`, `SAS_EXE`) | Repository variables |
 | `resource_group: production` | `concurrency: group: production` |
-| Artifacts + JUnit report | `actions/upload-artifact` + job summary |
+| Artifacts + JUnit report | `actions/upload-artifact` + run summary |
+
+Full details and set-up steps: [docs/moving-from-gitlab-to-github.md](docs/moving-from-gitlab-to-github.md).
 
 ## Notes on safety and licensing
 
