@@ -1,3 +1,4 @@
+/* 09_macro_util.sas - row-count helper macro (Ivan) */
 %macro nobs(ds);
   %local dsid n rc;
   %let dsid = %sysfunc(open(&ds));
