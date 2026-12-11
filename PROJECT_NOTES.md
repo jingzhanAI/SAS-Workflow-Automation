@@ -1,3 +1,3 @@
-# Class analysis project
+# Class Analysis - Team Edition
 
 SAS analysis of sashelp.class.
