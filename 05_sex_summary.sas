@@ -1,5 +1,5 @@
 /* 05_sex_summary.sas - metric summary by sex (Ben) */
-proc means data=work.class_clean noprint nway;
+proc means data=work.class_prep noprint nway;
   class Sex;
   var Height_cm Weight_kg;
   output out=work.sex_summary mean= std= / autoname;
