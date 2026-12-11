@@ -3,3 +3,4 @@ ci_out/
 release/
 __pycache__/
 *.pyc
+repair_log.jsonl

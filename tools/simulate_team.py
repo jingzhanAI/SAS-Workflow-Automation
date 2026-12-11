@@ -22,6 +22,7 @@ Usage:
     python tools/simulate_team.py --wave 2        # 4 buggy features (checks fail)
     python tools/simulate_team.py --fix chen      # developer pushes a fix to their PR
     python tools/simulate_team.py --wave 3        # merge conflict + a logical conflict
+    python tools/simulate_team.py --wave 4        # 4 NEW bugs with no prepared fix (agent test)
     python tools/simulate_team.py --team          # show who does what
     add --dry-run to any command to print the plan without touching GitHub
 """
@@ -133,6 +134,39 @@ quit;
 VALIDATE_BUG = VALIDATE_FIXED.replace("missing(Height_cm)", "missing(Heigth_cm)")
 
 
+# Wave 4: bugs that have NO prepared fix. They are for testing the repair agent
+# (agents/repair_agent.py), which has to find the fix itself from the CI logs.
+# Run it after waves 1-3 are merged (it reads work.class_prep, created by 01_prep.sas).
+
+FREQ_TYPO = """/* 11_freq_table.sas - sex by BMI group counts (Ava) */
+proc freq data=work.class_bmi;
+  tabels Sex*BMI_Group / nopercent norow nocol;
+run;
+"""
+
+MERGE_UNSORTED = """/* 12_merge_age.sas - add BMI group to the clean data (Ben) */
+data work.class_joined;
+  merge work.class_prep work.class_bmi(keep=Name Age BMI BMI_Group);
+  by Age;
+run;
+"""
+
+MEANS_BAD_VAR = """/* 13_bmi_means.sas - BMI mean by sex (Hana) */
+proc means data=work.class_bmi n mean maxdec=1;
+  class Sex;
+  var BMI_Score;
+run;
+"""
+
+LIBNAME_PATH = """/* 14_save_output.sas - save the BMI table for reporting (Jia) */
+libname out "C:\\temp\\sas_out";
+
+data out.class_bmi;
+  set work.class_bmi;
+run;
+"""
+
+
 # ---------------------------------------------------------------- the team
 
 TEAM = {
@@ -200,6 +234,18 @@ TASKS = [
          files={"01_prep.sas": rename_dataset},
          fix=("Update every program that reads class_clean", "ALL_CLASS_CLEAN"),
          rebase_first=True),
+    dict(dev="ava", wave=4, branch="agent-test/freq-table", title="Add BMI group counts by sex",
+         desc="New 11_freq_table.sas: cross-tab of Sex by BMI_Group.",
+         files={"11_freq_table.sas": FREQ_TYPO}),
+    dict(dev="ben", wave=4, branch="agent-test/merge-age", title="Join BMI group onto the clean data",
+         desc="New 12_merge_age.sas: merges class_prep with class_bmi by Age.",
+         files={"12_merge_age.sas": MERGE_UNSORTED}),
+    dict(dev="hana", wave=4, branch="agent-test/bmi-means", title="Add BMI summary by sex",
+         desc="New 13_bmi_means.sas: mean BMI by sex.",
+         files={"13_bmi_means.sas": MEANS_BAD_VAR}),
+    dict(dev="jia", wave=4, branch="agent-test/save-output", title="Save BMI table to a library",
+         desc="New 14_save_output.sas: writes class_bmi to a permanent library.",
+         files={"14_save_output.sas": LIBNAME_PATH}),
 ]
 
 # ---------------------------------------------------------------- backends
@@ -343,7 +389,7 @@ def resolve(files, repo, branch):
 def run_wave(repo, wave):
     tasks = [t for t in TASKS if t["wave"] == wave]
     if not tasks:
-        sys.exit(f"No wave {wave}. Waves are 1-3.")
+        sys.exit(f"No wave {wave}. Waves are 1-4.")
     for t in tasks:
         name = TEAM[t["dev"]][0]
         print(f"\n{name}: {t['title']}")

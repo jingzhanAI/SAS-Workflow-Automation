@@ -1,0 +1,26 @@
+# SAS Repair Agent (phase 1)
+
+Fixes a failing pull request on its own: it reads the CI failure logs, inspects the
+SAS programs with tools, commits a fix to the PR branch, waits for CI, and retries
+up to 3 times. It never merges; a person reviews and merges.
+
+```
+python agents\repair_agent.py --pr 13 --dry-run   # show the proposed fix only
+python agents\repair_agent.py --pr 13             # commit the fix and wait for CI
+```
+
+Setup (PowerShell): `pip install -r agents\requirements.txt`, then set
+`GITHUB_TOKEN` (fine-grained, this repository only: Contents and Pull requests
+read/write, **Actions read**) and `ANTHROPIC_API_KEY`. Optional: `ANTHROPIC_MODEL`.
+
+What the model decides: what to change. What plain Python enforces (`guardrails.py`):
+only existing `NN_name.sas` files in the repository root may be edited (never workflows,
+CI scripts or notes), no OS-command or network statements, no deleting most of a
+program, 3 attempts maximum, same-repository PRs only, no merging.
+Lint rule R6 (`ci/lint_sas.py`) blocks the same statements for everyone.
+
+Each run appends one line to `repair_log.jsonl` (outcome, attempts, tokens, seconds).
+
+Test it: `python tools\simulate_team.py --wave 4` opens 4 PRs with bugs that have no
+prepared fix, then run the agent on each. Unit tests (fake GitHub and fake model, no
+network): `python -m unittest discover -s tests -v`.

@@ -10,6 +10,10 @@ without SAS installed on the runner.
   R4  Every DATA or PROC step is closed with run; or quit;
   R5  Every WORK dataset a program reads is created by that program
       or by an earlier-numbered program (catches "logical conflicts")
+  R6  No statements that run operating-system commands or reach the network
+      (X, SYSTASK, PIPE, CALL SYSTEM, %SYSEXEC, FILENAME URL/FTP, PROC HTTP).
+      These would run on the self-hosted runner, i.e. on a real computer.
+      Keep this list in sync with agents/guardrails.py.
 
 Files listed in ci/lint_exclude.txt (one name per line) are skipped.
 Usage: python ci/lint_sas.py [repo_dir]
@@ -28,6 +32,18 @@ CREATE_RES = [re.compile(r"\bout\s*=\s*([\w.]+)", re.I),
 USE_RES = [re.compile(r"\bdata\s*=\s*([\w.]+)", re.I),
            re.compile(r"\bfrom\s+([\w.]+)", re.I),
            re.compile(r"\bjoin\s+([\w.]+)", re.I)]
+
+
+DANGEROUS = [
+    (re.compile(r"^x\s+[\"'%&]", re.I), "the X statement runs an operating-system command"),
+    (re.compile(r"^systask\b", re.I), "SYSTASK runs an operating-system command"),
+    (re.compile(r"\bcall\s+system\b", re.I), "CALL SYSTEM runs an operating-system command"),
+    (re.compile(r"%sysexec\b", re.I), "%SYSEXEC runs an operating-system command"),
+    (re.compile(r"%sysfunc\s*\(\s*system\b", re.I), "%SYSFUNC(SYSTEM) runs an operating-system command"),
+    (re.compile(r"\bpipe\b", re.I), "PIPE runs an operating-system command"),
+    (re.compile(r"^filename\s+\S+\s+(url|ftp|socket|email|sftp)\b", re.I), "FILENAME to a network target"),
+    (re.compile(r"\bproc\s+(http|socket|soap)\b", re.I), "PROC HTTP/SOCKET/SOAP reaches the network"),
+]
 
 
 def statements(code):
@@ -77,6 +93,12 @@ def check_file(path, created):
     for stmt in statements(text):
         low = stmt.lower()
         first = low.split()[0]
+
+        # R6: no operating-system commands or network access
+        for regex, reason in DANGEROUS:
+            if regex.search(stmt):
+                errors.append(f"R6 '{stmt[:40]}' {reason}; not allowed in CI programs")
+                break
 
         # R4: step boundaries
         if first in ("data", "proc"):
