@@ -1,5 +1,5 @@
 /* 01_prep.sas - data preparation (JZ) */
-data work.class_clean;
+data work.class_prep;
   set sashelp.class;
   where Height > 0 and Weight > 0;
   Height_cm = Height * 2.54;
