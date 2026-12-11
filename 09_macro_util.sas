@@ -7,4 +7,4 @@
   &n
 %mend nobs;
 
-%put NOTE: work.class_clean has %nobs(work.class_clean) rows.;
+%put NOTE: work.class_prep has %nobs(work.class_prep) rows.;
