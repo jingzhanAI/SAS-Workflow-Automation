@@ -1,0 +1,5 @@
+# Output of ci/run_sas.ps1 and local runs
+ci_out/
+release/
+__pycache__/
+*.pyc
