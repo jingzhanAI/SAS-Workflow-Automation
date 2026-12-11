@@ -1,0 +1,112 @@
+# CI/CD for SAS programs (GitHub Actions version of the GitLab pilot)
+#
+#   sas_lint         - static checks with Python on a GitHub-hosted Linux runner
+#   sas_run          - really runs SAS 9.4 on a self-hosted Windows runner
+#                      (labels: self-hosted, windows, sas)
+#   deploy_local     - after a merge to main: copy the programs into a versioned
+#                      release folder on that Windows machine
+#   deploy_artifact  - fallback until the SAS runner is set up: upload the programs
+#
+# The SAS jobs only run when the repository variable SAS_RUNNER = yes, so pull
+# requests do not hang while the Windows machine is offline.
+#
+# Repository variables (Settings > Secrets and variables > Actions > Variables):
+#   SAS_RUNNER        yes  -> switch the SAS jobs on
+#   SAS_EXE           full path to sas.exe (optional; default is the standard 9.4 path)
+#   PROD_DIR          release folder (optional; default C:\sas_prod)
+#   FAIL_ON_WARNING   yes  -> a SAS WARNING also fails the run (optional)
+
+name: SAS CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sas_lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python ci/lint_sas.py
+
+  sas_run:
+    needs: sas_lint
+    # Never run code from a fork on your own computer: only same-repository
+    # pull requests and pushes reach the self-hosted runner.
+    if: >-
+      vars.SAS_RUNNER == 'yes' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, windows, sas]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run all SAS programs in one session
+        shell: powershell
+        env:
+          SAS_EXE: ${{ vars.SAS_EXE }}
+          FAIL_ON_WARNING: ${{ vars.FAIL_ON_WARNING }}
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File ci/run_sas.ps1
+      - name: Show the check summary on the run page
+        if: always()
+        shell: powershell
+        run: |
+          if (Test-Path ci_out/summary.txt) {
+            '```' | Add-Content $env:GITHUB_STEP_SUMMARY
+            Get-Content ci_out/summary.txt | Add-Content $env:GITHUB_STEP_SUMMARY
+            '```' | Add-Content $env:GITHUB_STEP_SUMMARY
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ci_out
+          path: ci_out/
+          retention-days: 7
+
+  deploy_local:
+    needs: sas_run
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.SAS_RUNNER == 'yes'
+    runs-on: [self-hosted, windows, sas]
+    concurrency:
+      group: production            # deployments never run at the same time
+      cancel-in-progress: false
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy the programs into a versioned release folder
+        shell: powershell
+        env:
+          PROD_DIR: ${{ vars.PROD_DIR }}
+        run: |
+          $prod = $env:PROD_DIR
+          if (-not $prod) { $prod = 'C:\sas_prod' }
+          $sha = $env:GITHUB_SHA.Substring(0, 7)
+          $dest = Join-Path $prod "releases\$sha"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          Copy-Item -Path "[0-9][0-9]_*.sas" -Destination $dest
+          Set-Content -Path (Join-Path $prod 'CURRENT.txt') -Value $sha
+          Write-Host "Deployed $sha to $dest"
+
+  deploy_artifact:                 # used until your SAS runner is set up
+    needs: sas_lint
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.SAS_RUNNER != 'yes'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect the programs
+        run: |
+          mkdir release
+          cp [0-9][0-9]_*.sas release/
+          echo "Released $(ls release | wc -l) programs from commit ${GITHUB_SHA::7}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sas-release-${{ github.sha }}
+          path: release/
