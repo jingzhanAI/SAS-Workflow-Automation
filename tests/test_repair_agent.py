@@ -49,12 +49,24 @@ class FakeGitHub:
         self.runs_by_sha = runs_by_sha
         self.pending_shas = list(new_sha_results)
         self.commits, self.comments = [], []
+        self.behind, self.update_result, self.updates = 0, (True, "update started"), []
+        self.merge_sha = "mrg0001"
         self.pr = {"number": 13, "title": "Add data quality checks", "state": "open",
                    "head": {"ref": "feature/validate", "sha": "abc0001", "repo": {"full_name": "o/r"}},
                    "base": {"ref": "main"}}
 
     def get_pr(self, number):
         return copy.deepcopy(self.pr)
+
+    def behind_by(self, base, head):
+        return self.behind
+
+    def update_branch(self, number, expected_head_sha):
+        self.updates.append(expected_head_sha)
+        if self.update_result[0]:
+            self.behind = 0
+            self.pr["head"]["sha"] = self.merge_sha   # GitHub's merge commit
+        return self.update_result
 
     def workflow_runs(self, sha):
         return self.runs_by_sha.get(sha, [])
@@ -201,6 +213,49 @@ class RepairLoopTests(unittest.TestCase):
         gh.pr["state"] = "closed"
         self.assertEqual(make_agent(gh, FakeClient([])).repair(13)["outcome"], "refused")
 
+    def test_updates_a_branch_that_is_behind_main_then_repairs_it(self):
+        gh = FakeGitHub({"10_validate.sas": BUGGY},
+                        {"mrg0001": [run(1)], "def0001": [run(2, conclusion="success")]})
+        gh.behind = 4
+        client = FakeClient([
+            reply(tool("u1", "write_file", path="10_validate.sas", content=FIXED)),
+            reply(tool("u2", "finish", commit_message="m", explanation="e")),
+        ])
+        record = make_agent(gh, client).repair(13)
+        self.assertEqual(gh.updates, ["abc0001"])      # asked GitHub to merge main in
+        self.assertEqual(record["outcome"], "fixed")
+        self.assertTrue(record["branch_updated"])      # and CI was read for the merge commit
+
+    def test_branch_that_is_up_to_date_is_not_touched(self):
+        gh = FakeGitHub({"10_validate.sas": FIXED}, {"abc0001": [run(1, conclusion="success")]})
+        record = make_agent(gh, FakeClient([])).repair(13)
+        self.assertEqual(gh.updates, [])
+        self.assertFalse(record["branch_updated"])
+
+    def test_merge_conflict_while_updating_stops_the_agent(self):
+        gh = FakeGitHub({"10_validate.sas": BUGGY}, {"abc0001": [run(1)]})
+        gh.behind = 2
+        gh.update_result = (False, "GitHub 422: merge conflict between base and head")
+        agent = make_agent(gh, FakeClient([]))
+        said = []
+        agent.say = said.append
+        record = agent.repair(13)
+        self.assertEqual(record["outcome"], "refused")
+        self.assertIn("merge conflict", " ".join(said))
+        self.assertIn("by hand", " ".join(said))
+        self.assertEqual(gh.commits, [])
+
+    def test_dry_run_does_not_update_the_branch(self):
+        gh = FakeGitHub({"10_validate.sas": BUGGY}, {"abc0001": [run(1)]})
+        gh.behind = 3
+        client = FakeClient([
+            reply(tool("w1", "write_file", path="10_validate.sas", content=FIXED)),
+            reply(tool("w2", "finish", commit_message="m", explanation="e")),
+        ])
+        record = make_agent(gh, client).repair(13, dry_run=True)
+        self.assertEqual(gh.updates, [])
+        self.assertEqual(record["outcome"], "dry_run")
+
     def test_nothing_to_fix_when_checks_pass(self):
         gh = FakeGitHub({"10_validate.sas": FIXED}, {"abc0001": [run(1, conclusion="success")]})
         record = make_agent(gh, FakeClient([])).repair(13)
@@ -215,6 +270,28 @@ class RepairLoopTests(unittest.TestCase):
         record = make_agent(gh, client).repair(13, dry_run=True)
         self.assertEqual(record["outcome"], "dry_run")
         self.assertEqual(gh.commits, [])
+
+
+class ThinkingBlockTests(unittest.TestCase):
+    def test_thinking_blocks_are_passed_back_unchanged(self):
+        import anthropic
+        block = anthropic.types.ThinkingBlock(type="thinking", thinking="check the log", signature="sig123")
+        param = repair_agent._block_param(block)
+        self.assertEqual(param, {"type": "thinking", "thinking": "check the log", "signature": "sig123"})
+
+    def test_agent_handles_a_reply_that_starts_with_thinking(self):
+        import anthropic
+        thinking = anthropic.types.ThinkingBlock(type="thinking", thinking="typo?", signature="s")
+        gh = FakeGitHub({"10_validate.sas": BUGGY},
+                        {"abc0001": [run(1)], "def0001": [run(2, conclusion="success")]})
+        client = FakeClient([
+            reply(thinking, tool("t1", "write_file", path="10_validate.sas", content=FIXED)),
+            reply(tool("t2", "finish", commit_message="Fix typo", explanation="e")),
+        ])
+        record = make_agent(gh, client).repair(13)
+        self.assertEqual(record["outcome"], "fixed")
+        sent_back = client.seen[1][1]["content"][0]
+        self.assertEqual(sent_back["type"], "thinking")
 
 
 class GuardrailTests(unittest.TestCase):

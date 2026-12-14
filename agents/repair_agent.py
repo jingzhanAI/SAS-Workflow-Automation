@@ -38,6 +38,8 @@ MAX_TURNS = 12            # model calls per attempt
 POLL_SECONDS = 15
 APPEAR_TIMEOUT = 240      # how long to wait for CI to start after a push
 CI_TIMEOUT = 20 * 60      # how long to wait for CI to finish
+UPDATE_POLL_SECONDS = 3
+UPDATE_TIMEOUT = 90       # how long to wait for GitHub to merge the base into the branch
 
 SYSTEM_PROMPT = """You are the SAS Repair Agent for a team repository of SAS programs.
 A pull request has failing CI checks. Find the cause and fix it with the smallest
@@ -122,6 +124,7 @@ class RepairAgent:
         self.sleep, self.clock, self.say = sleep, clock, say
         self.log_path = log_path
         self.tokens_in = self.tokens_out = 0
+        self.branch_updated = False
 
     # ------------------------------------------------------------ CI waiting
 
@@ -225,6 +228,10 @@ class RepairAgent:
         if refusal:
             return self.finish_run(number, "refused", 0, refusal, [], started)
 
+        pr, refusal = self.sync_with_base(pr, dry_run)
+        if refusal:
+            return self.finish_run(number, "refused", 0, refusal, [], started)
+
         sha = pr["head"]["sha"]
         state, runs = ci_state(self.gh.workflow_runs(sha))
         if state in ("none", "pending"):
@@ -280,13 +287,48 @@ class RepairAgent:
             return "The pull request branch is the base branch."
         return None
 
+    def sync_with_base(self, pr, dry_run):
+        """Make sure the PR branch contains the latest base branch.
+
+        CI tests the PR merged into the base branch, so a branch that is behind has
+        files (and bugs) the agent cannot see when it reads the branch alone. Returns
+        (pr, refusal): the PR as it is after the update, or a reason to stop.
+        """
+        number, base, head = pr["number"], pr["base"]["ref"], pr["head"]["ref"]
+        behind = self.gh.behind_by(base, head)
+        if not behind:
+            return pr, None
+        if dry_run:
+            self.say(f"Note: {head} is {behind} commit(s) behind {base}. A real run would "
+                     "update it first; this dry run reads the branch as it is, so it may "
+                     "not see everything CI saw.")
+            return pr, None
+        self.say(f"{head} is {behind} commit(s) behind {base}; merging {base} into it first...")
+        old = pr["head"]["sha"]
+        ok, message = self.gh.update_branch(number, old)
+        if not ok:
+            return pr, (f"The branch is {behind} commit(s) behind {base} and could not be "
+                        f"updated automatically ({message}). Update it by hand, resolving "
+                        "any conflict, then run the agent again.")
+        started = self.clock()
+        while True:
+            fresh = self.gh.get_pr(number)
+            if fresh["head"]["sha"] != old:
+                self.branch_updated = True
+                self.say(f"  updated to {fresh['head']['sha'][:7]}; CI will run again.")
+                return fresh, None
+            if self.clock() - started > UPDATE_TIMEOUT:
+                return pr, "GitHub did not finish updating the branch in time. Try again."
+            self.sleep(UPDATE_POLL_SECONDS)
+
     def finish_run(self, number, outcome, attempts, detail, files, started,
                    comment=False, digest=""):
         if comment:
             self.gh.comment(number, f"The SAS Repair Agent could not fix this ({outcome}).\n\n"
                                     f"{detail}\n\nA person needs to look at it.")
         record = {"pr": number, "outcome": outcome, "attempts": attempts, "model": self.model,
-                  "files": files, "tokens_in": self.tokens_in, "tokens_out": self.tokens_out,
+                  "files": files, "branch_updated": self.branch_updated,
+                  "tokens_in": self.tokens_in, "tokens_out": self.tokens_out,
                   "seconds": round(self.clock() - started), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
         if self.log_path:
             with open(self.log_path, "a", encoding="utf-8") as fh:

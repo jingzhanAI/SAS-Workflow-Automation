@@ -42,6 +42,27 @@ class GitHub:
     def comment(self, number, body):
         self._call("POST", f"/issues/{number}/comments", json={"body": body})
 
+    def behind_by(self, base, head):
+        """How many commits of `base` the `head` branch does not have yet."""
+        data = self._call("GET", f"/compare/{base}...{head}")
+        return int(data.get("behind_by", 0))
+
+    def update_branch(self, number, expected_head_sha):
+        """Merge the base branch into the PR branch (the 'Update branch' button).
+
+        Returns (ok, message). GitHub answers 202 and does the merge a moment later,
+        so the caller must wait for the PR's head sha to change.
+        """
+        resp = self.http.put(f"{self.API}/repos/{self.repo}/pulls/{number}/update-branch",
+                             json={"expected_head_sha": expected_head_sha}, timeout=60)
+        if resp.status_code == 202:
+            return True, "update started"
+        try:
+            message = resp.json().get("message", resp.text[:200])
+        except ValueError:
+            message = resp.text[:200]
+        return False, f"GitHub {resp.status_code}: {message}"
+
     # ---- files and commits -------------------------------------------------
 
     def read_file(self, path, ref):
