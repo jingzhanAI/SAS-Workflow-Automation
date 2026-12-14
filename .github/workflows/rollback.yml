@@ -1,0 +1,75 @@
+# Manual rollback: point production (CURRENT.txt) back at an earlier release.
+#
+# Run it from the Actions tab: "Rollback production" > Run workflow.
+#   sha   the 7-character release to go back to (see the list printed by the job);
+#         leave it empty to go back to the previous release (PREVIOUS.txt).
+#
+# Releases are never deleted, so a rollback only moves the CURRENT.txt pointer.
+
+name: Rollback production
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Release to switch back to (7 characters). Empty = the previous release."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    if: vars.SAS_RUNNER == 'yes'
+    runs-on: [self-hosted, windows, sas]
+    concurrency:
+      group: production            # shares the lock with deploy_local
+      cancel-in-progress: false
+    environment: production
+    steps:
+      - name: Point CURRENT.txt at the chosen release
+        shell: powershell
+        env:
+          PROD_DIR: ${{ vars.PROD_DIR }}
+          TARGET: ${{ inputs.sha }}
+        run: |
+          $prod = $env:PROD_DIR
+          if (-not $prod) { $prod = 'C:\sas_prod' }
+          $cur  = Join-Path $prod 'CURRENT.txt'
+          $prev = Join-Path $prod 'PREVIOUS.txt'
+          $current = ''
+          if (Test-Path $cur) { $current = (Get-Content $cur -Raw).Trim() }
+
+          Write-Host 'Releases on disk (newest first):'
+          Get-ChildItem (Join-Path $prod 'releases') -Directory |
+            Where-Object { $_.Name -notlike '*-FAILED' } |
+            Sort-Object LastWriteTime -Descending |
+            ForEach-Object {
+              $mark = ''
+              if ($_.Name -eq $current) { $mark = '   <- live now' }
+              Write-Host "  $($_.Name)$mark"
+            }
+
+          $target = ''
+          if ($env:TARGET) { $target = $env:TARGET.Trim() }
+          if (-not $target -and (Test-Path $prev)) { $target = (Get-Content $prev -Raw).Trim() }
+          if (-not $target) {
+            Write-Host 'No release given and there is no PREVIOUS.txt yet. Run again and type a sha from the list.'
+            exit 1
+          }
+          if ($target -notmatch '^[0-9a-f]{7}$') {
+            Write-Host "'$target' is not a 7-character release name."
+            exit 1
+          }
+          if (-not (Test-Path (Join-Path $prod "releases\$target"))) {
+            Write-Host "There is no release folder named $target."
+            exit 1
+          }
+          if ($target -eq $current) {
+            Write-Host "$target is already live. Nothing to do."
+            exit 0
+          }
+          if ($current) { Set-Content -Path $prev -Value $current }
+          Set-Content -Path $cur -Value $target
+          Write-Host "Rolled back: $current -> $target"

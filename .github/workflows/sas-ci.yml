@@ -4,7 +4,11 @@
 #   sas_run          - really runs SAS 9.4 on a self-hosted Windows runner
 #                      (labels: self-hosted, windows, sas)
 #   deploy_local     - after a merge to main: copy the programs into a versioned
-#                      release folder on that Windows machine
+#                      release folder on that Windows machine, smoke-test the copy,
+#                      and only then point CURRENT.txt at it (a failed smoke test
+#                      leaves production on the previous release)
+#   (rollback.yml    - a separate manual workflow that points CURRENT.txt back at an
+#                      earlier release)
 #   deploy_artifact  - fallback until the SAS runner is set up: upload the programs
 #
 # The SAS jobs only run when the repository variable SAS_RUNNER = yes, so pull
@@ -92,8 +96,49 @@ jobs:
           $dest = Join-Path $prod "releases\$sha"
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
           Copy-Item -Path "[0-9][0-9]_*.sas" -Destination $dest
-          Set-Content -Path (Join-Path $prod 'CURRENT.txt') -Value $sha
-          Write-Host "Deployed $sha to $dest"
+          Write-Host "Copied the programs to $dest (not live yet: CURRENT.txt is unchanged)"
+
+      - name: Smoke test - run the programs from the release folder
+        shell: powershell
+        env:
+          PROD_DIR: ${{ vars.PROD_DIR }}
+          SAS_EXE: ${{ vars.SAS_EXE }}
+          FAIL_ON_WARNING: ${{ vars.FAIL_ON_WARNING }}
+        run: |
+          $prod = $env:PROD_DIR
+          if (-not $prod) { $prod = 'C:\sas_prod' }
+          $sha = $env:GITHUB_SHA.Substring(0, 7)
+          $dest = Join-Path $prod "releases\$sha"
+          $script = Join-Path $env:GITHUB_WORKSPACE 'ci\run_sas.ps1'
+          # run_sas.ps1 works in the current folder, so run it inside the release folder
+          Push-Location $dest
+          & powershell -NoProfile -ExecutionPolicy Bypass -File $script
+          $code = $LASTEXITCODE
+          Pop-Location
+          if ($code -ne 0) {
+            $failed = Join-Path $prod "releases\$sha-FAILED"
+            if (Test-Path $failed) { Remove-Item $failed -Recurse -Force }
+            Rename-Item -Path $dest -NewName "$sha-FAILED"
+            Write-Host "Smoke test FAILED (exit code $code). The release was renamed to $sha-FAILED and CURRENT.txt was NOT changed."
+            exit 1
+          }
+          Write-Host "Smoke test passed."
+
+      - name: Make the release live (CURRENT.txt) and remember the previous one
+        shell: powershell
+        env:
+          PROD_DIR: ${{ vars.PROD_DIR }}
+        run: |
+          $prod = $env:PROD_DIR
+          if (-not $prod) { $prod = 'C:\sas_prod' }
+          $sha = $env:GITHUB_SHA.Substring(0, 7)
+          $cur = Join-Path $prod 'CURRENT.txt'
+          if (Test-Path $cur) {
+            $old = (Get-Content $cur -Raw).Trim()
+            if ($old -and $old -ne $sha) { Set-Content -Path (Join-Path $prod 'PREVIOUS.txt') -Value $old }
+          }
+          Set-Content -Path $cur -Value $sha
+          Write-Host "Deployed $sha. CURRENT.txt now points to it."
 
   deploy_artifact:                 # used until your SAS runner is set up
     needs: sas_lint
