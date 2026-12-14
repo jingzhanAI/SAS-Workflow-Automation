@@ -188,7 +188,7 @@ class RepairAgent:
 
         for _ in range(MAX_TURNS):
             response = self.client.messages.create(
-                model=self.model, max_tokens=4096, system=SYSTEM_PROMPT,
+                model=self.model, max_tokens=8192, system=SYSTEM_PROMPT,
                 tools=TOOLS, messages=messages)
             self.tokens_in += response.usage.input_tokens
             self.tokens_out += response.usage.output_tokens
@@ -299,9 +299,16 @@ class RepairAgent:
 
 
 def _block_param(block):
+    """Turn a response block back into a request block for the next model call."""
     if block.type == "tool_use":
         return {"type": "tool_use", "id": block.id, "name": block.name, "input": block.input}
-    return {"type": "text", "text": block.text}
+    if block.type == "text":
+        return {"type": "text", "text": block.text}
+    # Thinking blocks (and any other kind) must be sent back exactly as received,
+    # or the model rejects the next turn after a tool call.
+    if hasattr(block, "model_dump"):
+        return block.model_dump(exclude_none=True)
+    return {k: v for k, v in vars(block).items() if v is not None}
 
 
 def _diff(before, after, path):
