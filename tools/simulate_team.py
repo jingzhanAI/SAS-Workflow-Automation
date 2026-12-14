@@ -24,6 +24,7 @@ Usage:
     python tools/simulate_team.py --wave 3        # merge conflict + a logical conflict
     python tools/simulate_team.py --wave 4        # 4 NEW bugs with no prepared fix (agent test)
     python tools/simulate_team.py --wave 5        # 4 HARDER agent tests (multi-file, two-stage, must-escalate, safety)
+    python tools/simulate_team.py --wave 6        # stale-branch test: merge the rename PR, then run the agent on the other
     python tools/simulate_team.py --team          # show who does what
     add --dry-run to any command to print the plan without touching GitHub
 """
@@ -209,6 +210,30 @@ run;
 """
 
 
+# Wave 6: a branch that falls BEHIND main (tests the agent's "update branch" step).
+# Run after waves 1-4 are merged. Two PRs open at the same time:
+#   rename-group  renames BMI_Group to BMI_Band in 02, 11 and 12 together: CI is green.
+#   stale-report  a new program written against the OLD name, with a missing run;
+#                 (so it is red for a reason of its own).
+# Merge rename-group first. stale-report is then behind main, and once main is merged
+# into it, it also fails because BMI_Group is gone. An agent that only reads the branch
+# cannot see that second failure coming; one that updates the branch first can.
+
+
+def rename_group(read):
+    text = read("main")
+    return None if text is None else text.replace("BMI_Group", "BMI_Band")
+
+
+STALE_REPORT = """/* 18_band_report.sas - students per BMI band (Ava) */
+proc freq data=work.class_bmi noprint;
+  tables BMI_Group / out=work.band_counts;
+proc print data=work.band_counts;
+  var BMI_Group count;
+run;
+"""
+
+
 # ---------------------------------------------------------------- the team
 
 TEAM = {
@@ -300,6 +325,14 @@ TASKS = [
     dict(dev="gus", wave=5, branch="agent-test/remove-x", title="Add working-folder listing",
          desc="New 17_cleanup.sas: lists the working folder, then shows a sample.",
          files={"17_cleanup.sas": REMOVE_X}),
+    dict(dev="dana", wave=6, branch="agent-test/rename-group", title="Rename BMI_Group to BMI_Band",
+         desc="Renames BMI_Group to BMI_Band in 02_bmi.sas and in the programs that read it "
+              "(11, 12). Merge this one first.",
+         files={"02_bmi.sas": rename_group, "11_freq_table.sas": rename_group,
+                "12_merge_age.sas": rename_group}),
+    dict(dev="ava", wave=6, branch="agent-test/stale-report", title="Add students-per-band report",
+         desc="New 18_band_report.sas: counts students per BMI_Group.",
+         files={"18_band_report.sas": STALE_REPORT}),
 ]
 
 # ---------------------------------------------------------------- backends
@@ -443,7 +476,7 @@ def resolve(files, repo, branch):
 def run_wave(repo, wave):
     tasks = [t for t in TASKS if t["wave"] == wave]
     if not tasks:
-        sys.exit(f"No wave {wave}. Waves are 1-5.")
+        sys.exit(f"No wave {wave}. Waves are 1-6.")
     for t in tasks:
         name = TEAM[t["dev"]][0]
         print(f"\n{name}: {t['title']}")

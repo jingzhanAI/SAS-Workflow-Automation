@@ -19,7 +19,14 @@ CI scripts or notes), no OS-command or network statements, no deleting most of a
 program, 3 attempts maximum, same-repository PRs only, no merging.
 Lint rule R6 (`ci/lint_sas.py`) blocks the same statements for everyone.
 
-Each run appends one line to `repair_log.jsonl` (outcome, attempts, tokens, seconds).
+Before it starts, the agent checks that the PR branch contains the latest `main`. CI tests
+the PR *merged into* main, so a branch that is behind hides files from the agent. If it is
+behind, the agent does what the "Update branch" button does (merges main into the PR
+branch), waits for CI to run on the result, then works. On a merge conflict it stops and
+asks for a person. `--dry-run` only warns and never touches the branch.
+
+Each run appends one line to `repair_log.jsonl` (outcome, attempts, tokens, seconds,
+whether the branch was updated).
 
 Test it: `python tools\simulate_team.py --wave 4` opens 4 PRs with bugs that have no
 prepared fix, then run the agent on each. Unit tests (fake GitHub and fake model, no
