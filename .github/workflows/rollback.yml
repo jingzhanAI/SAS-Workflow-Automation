@@ -1,7 +1,7 @@
 # Manual rollback: point production (CURRENT.txt) back at an earlier release.
 #
 # Run it from the Actions tab: "Rollback production" > Run workflow.
-#   sha   the 7-character release to go back to (see the list printed by the job);
+#   sha   the release to go back to (7 to 40 hex characters) (see the list printed by the job);
 #         leave it empty to go back to the previous release (PREVIOUS.txt).
 #
 # Releases are never deleted, so a rollback only moves the CURRENT.txt pointer.
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       sha:
-        description: "Release to switch back to (7 characters). Empty = the previous release."
+        description: "Release to switch back to (the folder name under releases). Empty = the previous release."
         required: false
         default: ""
 
@@ -58,8 +58,8 @@ jobs:
             Write-Host 'No release given and there is no PREVIOUS.txt yet. Run again and type a sha from the list.'
             exit 1
           }
-          if ($target -notmatch '^[0-9a-f]{7}$') {
-            Write-Host "'$target' is not a 7-character release name."
+          if ($target -notmatch '^[0-9a-f]{7,40}$') {
+            Write-Host "'$target' is not a release name (7 to 40 characters, 0-9 and a-f)."
             exit 1
           }
           if (-not (Test-Path (Join-Path $prod "releases\$target"))) {
