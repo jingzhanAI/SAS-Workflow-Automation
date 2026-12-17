@@ -84,11 +84,11 @@ powershell -NoProfile -File ci/run_sas.ps1 -EducationOnly -Year 2025 -ProfileNam
 powershell -NoProfile -File ci/run_sas.ps1 -EducationOnly -Year 2025 -ProfileName unit -Fault orphan
 ```
 
-Profiles are unit (100), ci (1,000), dev (100,000) and performance (1,000,000). Default year and seed are both 2026. Replay uses the selected year and profile, ignoring the seed. Use only trusted synthetic SAS datasets. CI uploads the contents of ci_out, including raw and staged tables, so never supply real student data.
+Profiles are unit (100), ci (1,000), dev (100,000) and performance (1,000,000). Default year and seed are both 2026. Replay uses the selected year and profile, with the seed still used for the synthetic admissions simulation. Use only trusted synthetic SAS datasets. CI uploads the contents of ci_out, including raw and staged tables, so never supply real student data.
 
 Each run writes `ci_out/education/<year>/<run_id>/`. Keep `run.json`, `checks.csv`, SAS log and JUnit results with the snapshot. A failed check can leave partial raw and staging tables. Inspect the failing names in checks.csv and the corresponding STAGE.bad_* or STAGE.dup_* tables. Fix the input or program and replay the year. The runner updates LATEST.txt only after the SAS batch and export checks succeed. A replacement records the previous run ID in previous-run.txt. Consumers must resolve LATEST.txt instead of selecting the newest directory.
 
-This implements incremental refresh by annual partition, with a full rebuild within each selected year. It does not apply row-level upserts or restart midway through a batch. Retention of annual runs is local to the workspace. GitHub release rollback still operates through the separate production CURRENT.txt and PREVIOUS.txt pointers.
+This implements incremental refresh by annual partition, with a full rebuild within each selected year. The [recovery coordinator](recovery.md) resumes at batch boundaries. The annual load does not apply row-level upserts. Retention of annual runs is local to the workspace. GitHub release rollback still operates through the separate production CURRENT.txt and PREVIOUS.txt pointers.
 
 ## Validation evidence
 

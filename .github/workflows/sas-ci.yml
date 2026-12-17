@@ -42,6 +42,7 @@ jobs:
       - run: python ci/lint_sas.py
       - run: python -m unittest discover -s tests -p test_education_lint.py
       - run: python -m unittest discover -s tests -p test_statistics.py
+      - run: python -m unittest discover -s tests -p test_recovery.py
       - name: Restrict baseline and validator changes to owner PRs
         if: github.event_name == 'pull_request' && github.event.pull_request.user.login != github.repository_owner
         env:
@@ -77,6 +78,19 @@ jobs:
           SAS_EXE: ${{ vars.SAS_EXE }}
           FAIL_ON_WARNING: ${{ vars.FAIL_ON_WARNING }}
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_education.ps1
+      - name: Exercise recovery, idempotency and rollback
+        shell: powershell
+        env:
+          SAS_EXE: ${{ vars.SAS_EXE }}
+          FAIL_ON_WARNING: ${{ vars.FAIL_ON_WARNING }}
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_recovery.ps1
+      - name: Upload 100,000-student synthetic demonstration
+        uses: actions/upload-artifact@v4
+        with:
+          name: education-reports-100k
+          path: ci_out/dev-reports/
+          if-no-files-found: error
+          retention-days: 7
       - name: Publish agent evidence for the tested commit
         if: always()
         uses: actions/upload-artifact@v4

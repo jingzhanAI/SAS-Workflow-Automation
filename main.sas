@@ -11,4 +11,5 @@
 %include "src/03_transform/31_dimensions.sas";
 %include "src/03_transform/32_facts.sas";
 %include "src/03_transform/33_load.sas";
+%include "src/03_transform/34_admissions.sas";
 %include "src/04_statistics/40_validate.sas";

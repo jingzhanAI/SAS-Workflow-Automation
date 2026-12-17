@@ -46,11 +46,20 @@ def validate(root):
     normalize_book(draft / "performance.xlsx")
     with ZipFile(draft / "performance.xlsx") as book:
         names = [s.get("name") for s in ET.fromstring(book.read("xl/workbook.xml")).findall(".//{*}sheet")]
-        if names != ["Overview", "Districts", "Schools", "Quality", "Statistics"] or book.testzip():
+        if names != ["Overview", "Districts", "Schools", "Quality", "Statistics", "Admissions"] or book.testzip():
             raise ValueError(f"Unexpected workbook: {names}")
         with (root / "data.csv").open(encoding="utf-8-sig") as f:
             schools = list(csv.DictReader(f))
-        counts = [1, len({s["district_id"] for s in schools}), len(schools), 39, 6]
+        with (root / "admissions.csv").open(encoding="utf-8-sig") as f:
+            admissions = list(csv.DictReader(f))
+        if len({r["district_id"] for r in admissions}) != len(admissions):
+            raise ValueError("Duplicate district")
+        for row in admissions:
+            g, s, a, b, n = (int(row[k]) for k in ("graduates", "sat_n", "act_n", "both_n", "tested"))
+            if not (0 <= b <= min(s,a) and s+a-b == n <= g and
+                    abs(float(row["participation"])-n/g) < 1e-7):
+                raise ValueError("Admissions overlap or denominator mismatch")
+        counts = [1, len({s["district_id"] for s in schools}), len(schools), 39, 6, len(admissions)]
         for i, total in enumerate(counts, 1):
             sheet = ET.fromstring(book.read(f"xl/worksheets/sheet{i}.xml"))
             if sum(bool(r.findall("{*}c")) for r in sheet.findall(".//{*}row")) != total + 1:
@@ -79,9 +88,15 @@ def publish(root, sas):
     if code or any(s.startswith(("ERROR", "WARNING")) for s in lines) or not any(
             s.startswith("NOTE: REPORTS COMPLETE") for s in lines):
         raise ValueError("ODS batch failed. See reports.log")
+    if os.getenv("EDU_INJECT") in ("once", "always"):
+        raise TimeoutError("Injected interruption after ODS generation")
     validate(root)
     (root / "draft").rename(root / "reports")
 
 
 if __name__ == "__main__":
-    publish(Path(os.environ["EDU_ROOT"]), sys.argv[1])
+    try:
+        publish(Path(os.environ["EDU_ROOT"]), sys.argv[1])
+    except (TimeoutError, subprocess.TimeoutExpired, BlockingIOError) as exc:
+        print("Temporary reporting failure", exc)
+        sys.exit(75)

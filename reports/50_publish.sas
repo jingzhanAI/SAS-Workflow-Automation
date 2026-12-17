@@ -87,7 +87,7 @@ run;
 ods pdf text="^{style [fontsize=10pt fontweight=bold color=cx17365D] Reading the rates}";
 ods pdf text="Pass rate counts tests. Attendance counts days present out of days possible.";
 ods pdf text="Graduation covers grade 12 only. Small senior groups can produce extreme school rates.";
-ods pdf close;
+ods pdf exclude all;
 ods excel select all;
 %sheet(Districts);
 %headline(District comparison);
@@ -136,8 +136,166 @@ proc report data=work.validation nowd;
   define tolerance / display 'Tolerance' format=e12.4;
   define outcome / display 'Result';
 run;
+%sheet(Admissions);
+%headline(College admissions testing);
+title3 j=l "Simulated graduates. SAT and ACT participation overlaps. Each graduate counts once in Tested.";
+proc report data=mart.admission_district nowd;
+  columns district_id band graduates sat_n act_n both_n tested participation sat_mean act_mean criterion_rate tsi_rate;
+  define district_id / display 'District ID';
+  define band / display 'Band';
+  define graduates / display 'Graduates';
+  define sat_n / display 'SAT';
+  define act_n / display 'ACT';
+  define both_n / display 'Both';
+  define tested / display 'Tested';
+  define participation / display 'Participation' format=percent8.1;
+  define sat_mean / display 'Mean SAT' format=7.1;
+  define act_mean / display 'Mean ACT' format=6.1;
+  define criterion_rate / display 'Criterion' format=percent8.1;
+  define tsi_rate / display 'TSI both' format=percent8.1;
+run;
 ods excel close;
 ods html5 close;
+ods pdf select all;
+proc sql noprint;
+  create table work.focus_district as
+    select *,100*(pass_rate-(select pass_rate from work.overview)) as gap
+    from work.districts order by pass_rate,district_id;
+  create table work.focus_school as
+    select *,attendance_alerts/students as alert_share
+    from mart.school_year order by alert_share desc,school_id;
+  create table work.control_summary as
+    select phase,count(*) as checks,sum(status='WARN') as warnings,sum(status='FAIL') as failures
+    from work.quality group by phase;
+  select count(*),min(pass_rate) format=percent8.2,max(pass_rate) format=percent8.2,
+    100*(max(pass_rate)-min(pass_rate)) format=6.2
+    into :nd trimmed,:low trimmed,:high trimmed,:spread trimmed from work.districts;
+  select sum(attendance_alerts) format=comma12.,sum(attendance_alerts)/sum(students) format=percent8.1,
+    count(*),sum(seniors=0)
+    into :alerts trimmed,:share trimmed,:ns trimmed,:empty trimmed from mart.school_year;
+quit;
+options center;
+ods pdf startpage=now;
+%headline(District comparison);
+title3 j=l height=10pt "Across &nd districts, pass rates span &low to &high..";
+title4 j=l height=9pt "The spread is &spread percentage points. Gap is measured against the overall pass rate.";
+proc report data=work.focus_district(obs=10) nowd
+    style(header)=[background=cx17365D foreground=white] style(column)=[fontsize=9pt];
+  columns district_name students avg_score pass_rate gap attendance_rate seniors graduation_rate;
+  define district_name / display 'District';
+  define avg_score / display 'Score' format=6.2;
+  define gap / display 'Gap (pp)' format=6.2;
+  %rates;
+  compute gap;
+    if gap < 0 then call define(_col_,'style','style=[background=cxFFF1D6]');
+  endcomp;
+run;
+title1 j=l color=cx17365D height=12pt "Attendance and pass rates by district";
+title2 j=l height=9pt "All districts. Each point represents one district.";
+title3;
+proc sgplot data=work.districts;
+  scatter x=attendance_rate y=pass_rate / markerattrs=(symbol=circlefilled color=cx087F80 size=9);
+  format attendance_rate pass_rate percent9.2;
+  xaxis grid label='Attendance';
+  yaxis grid label='Pass rate';
+run;
+ods pdf text="^{style [fontsize=11pt fontweight=bold color=cx17365D] How to use this comparison}";
+ods pdf text="The table shows up to ten districts with the lowest pass rates. See Districts in the workbook for all districts.";
+ods pdf text="A negative gap indicates fewer passing tests per 100 assessments than the overall rate. Review student counts and school results before drawing conclusions.";
+
+ods pdf startpage=now;
+%headline(Attendance and graduation);
+title3 j=l height=10pt "&alerts students (&share) triggered attendance alerts across &ns schools.";
+title4 j=l height=9pt "Up to ten schools with the highest share of students below the annual attendance threshold.";
+proc report data=work.focus_school(obs=10) nowd
+    style(header)=[background=cx17365D foreground=white] style(column)=[fontsize=9pt];
+  columns school_name district_name students attendance_alerts alert_share attendance_rate seniors graduation_rate;
+  define school_name / display 'School';
+  define district_name / display 'District';
+  define attendance_alerts / display 'Alerts';
+  define alert_share / display 'Alert share' format=percent8.1;
+  define students / display 'Students' format=comma8.;
+  define attendance_rate / display 'Attendance' format=percent8.1;
+  define seniors / display 'Seniors';
+  define graduation_rate / display 'Graduation' format=percent8.1;
+run;
+title1 j=l color=cx17365D height=12pt "Distribution of school attendance";
+title2 j=l height=9pt "Each school counts once, regardless of enrollment.";
+title3;
+proc sgplot data=mart.school_year;
+  histogram attendance_rate / scale=count fillattrs=(color=cx3168A3);
+  format attendance_rate percent9.2;
+  xaxis label='Attendance rate';
+  yaxis grid integer label='Schools';
+run;
+ods pdf text="^{style [fontsize=11pt fontweight=bold color=cx17365D] Interpreting the denominators}";
+ods pdf text="Alert share counts students. Attendance counts days. The two measures answer different questions.";
+ods pdf text="&empty schools have no seniors. A missing graduation rate is omitted in the scatter plot and should not be read as zero.";
+
+ods pdf startpage=now;
+%headline(Data quality and statistical evidence);
+title3 j=l height=10pt "&checks checks completed. &warnings warnings. No critical findings.";
+proc report data=work.control_summary nowd style(header)=[background=cx17365D foreground=white];
+  columns phase checks warnings failures;
+  define phase / display 'Quality gate' style(column)=[cellwidth=1.6in];
+  define checks / display 'Checks';
+  define warnings / display 'Warnings';
+  define failures / display 'Failures';
+run;
+title1 j=l color=cx17365D height=12pt "Independent recalculation";
+title2 j=l height=9pt "School-level regression of pass rate on average test score.";
+title3;
+proc report data=work.validation nowd style(header)=[background=cx087F80 foreground=white]
+    style(column)=[fontsize=9pt];
+  columns metric sas_value python_value delta tolerance outcome;
+  define metric / display 'Metric';
+  define sas_value / display 'SAS' format=14.8;
+  define python_value / display 'Python' format=14.8;
+  define delta / display 'Abs. error' format=e10.3;
+  define tolerance / display 'Tolerance' format=e10.3;
+  define outcome / display 'Result';
+run;
+ods pdf text="^{style [fontsize=11pt fontweight=bold color=cx17365D] Validation scope}";
+ods pdf text="SAS and Python independently calculate the same statistics using the school summaries. N counts schools. The regression measures association in simulated data and does not establish causality.";
+ods pdf text="Use the Quality and Statistics sheets to review individual checks and the full precision values.";
+proc sql;
+  create table work.admission_summary as
+  select band,count(*) as grads,sum(sat) as sat_n,sum(act) as act_n,sum(both) as both_n,
+         sum(either) as tested,mean(either) as participation,mean(meets_criterion) as criterion,
+         mean(tsi_both) as ready
+  from mart.admissions group by band order by band;
+quit;
+ods pdf startpage=now;
+%headline(College admissions testing);
+title3 j=l height=10pt "Simulated graduates by district participation band";
+title4 j=l height=9pt "SAT and ACT counts overlap. Tested counts each graduate at most once.";
+proc report data=work.admission_summary nowd style(header)=[background=cx17365D foreground=white]
+    style(column)=[fontsize=9pt];
+  columns band grads sat_n act_n both_n tested participation criterion ready;
+  define band / display 'Band';
+  define grads / display 'Grads' format=comma9.;
+  define sat_n / display 'SAT';
+  define act_n / display 'ACT';
+  define both_n / display 'Both';
+  define tested / display 'Tested';
+  define participation / display 'Participation' format=percent8.1;
+  define criterion / display 'Criterion' format=percent8.1;
+  define ready / display 'TSI both' format=percent8.1;
+run;
+title1 j=l color=cx17365D height=12pt "Share of graduates taking either test";
+title2 j=l height=9pt "Districts are assigned to five bands ordered by SAT participation.";
+title3;
+proc sgplot data=work.admission_summary;
+  vbarparm category=band response=participation / fillattrs=(color=cx087F80) datalabel;
+  format participation percent8.1;
+  xaxis label='Band';
+  yaxis grid label='Participation' min=0 max=1;
+run;
+ods pdf text="^{style [fontsize=11pt fontweight=bold color=cx17365D] How to read this simulation}";
+ods pdf text="Participation uses all graduates. Criterion and TSI both use only examinees. Criterion requires a total SAT score of at least 1180 or an ACT composite of at least 24.";
+ods pdf text="The TSI flag simulates meeting both subject standards. It is estimated using participation-band rates. No individual TSI assessment was observed.";
+ods pdf text="Calibration uses 566 complete district summaries in three Texas Class of 2025 workbooks. These bands are synthetic scenarios, not estimates for any actual district.";
+ods pdf close;
 %mend;
 %output_reports;
 %put NOTE: REPORTS COMPLETE;

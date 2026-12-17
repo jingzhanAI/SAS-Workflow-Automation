@@ -19,7 +19,7 @@ Phases 1 through 3 shipped together in [fda5482](https://github.com/jingzhanAI/S
 | **Phase 5** | Delivered | Data quality macros and severity controls | [SAS macros](macros/01_controls.sas) / [Quality gate](ci/quality.ps1) / [Report](data/sample/dq_report_2026.csv) |
 | **Phase 6** | Delivered | Statistical validation and regression testing | [Macros](macros/03_statistics.sas) / [SAS checks](src/04_statistics/40_validate.sas) / [Python](ci/stat_validate.py) |
 | **Phase 7** | Delivered | ODS Excel, PDF and HTML5 reporting | [SAS reports](reports/50_publish.sas) / [Publication checks](ci/reporting.py) / [Guide](docs/reporting.md) |
-| **Phase 8** | Planned | Checkpoints and restart from a failed stage | Current recovery: [annual replay](docs/education-etl.md) |
+| **Phase 8** | Delivered | Job ledger, restart, retries and rollback | [Coordinator](ci/recovery.py) / [Recovery guide](docs/recovery.md) / [Tests](tests/test_recovery.ps1) |
 | **Phase 9** | Planned | Compare SQL joins, DATA step merges and hash lookups | Baseline: [ETL timings](docs/education-etl.md#validation-evidence) |
 | **Phase 10** | Planned | Connect all five agents to the release workflow | [Evidence contract](docs/quality.md) / [Companion agent project](https://github.com/jingzhanAI/SAS-Agentic-AI-system) |
 
@@ -40,7 +40,9 @@ flowchart TB
     Ref --> SAS
     SAS --> Gate{Publication checks}
     Python --> Gate
-    Gate -->|Pass| ODS[Generate and validate ODS reports]\n    ODS -->|Pass| Latest[Publish annual snapshot]\n    ODS -->|Fail| Hold
+    Gate -->|Pass| ODS[Generate and validate ODS reports]
+    ODS -->|Pass| Latest[Publish annual snapshot]
+    ODS -->|Fail| Hold
     Gate -->|Fail| Hold[Keep prior snapshot]
     Gate --> Evidence[JSON, CSV and JUnit evidence]
 ```
@@ -165,11 +167,15 @@ These are recorded results for specific commits. Each link opens the correspondi
 
 **Statistical evidence.** The [Phase 6 reference](expected/ci_2026.csv) covers N, mean score, sample standard deviation, intercept, slope and R squared. The largest absolute difference between SAS and Python was 5.33 × 10⁻¹³ against a [tolerance](config/stat_tolerance.csv) of 10⁻⁸. Counts must match exactly. Other profiles, years, seeds and replay inputs use dynamic checks described in [statistical validation](docs/statistics.md).
 
+## Recovery and large-sample demonstration
+
+Use a stable JobId to resume a failed SAS batch, statistical validation, ODS or publication step. [Recovery instructions](docs/recovery.md) include fault injection and data rollback. The **education-reports-100k** Actions artifact includes 100,000 synthetic students across 500 schools and 50 districts. The [college admissions simulation](docs/admissions.md) uses five aggregate participation bands calibrated on three Class of 2025 district workbooks.
+
 ## Education reports
 
-After the data and statistical gates pass, a second SAS session reads the marts in read-only mode. Download the **education-reports** artifact for a one-page executive PDF, a five-sheet Excel workbook and an offline school dashboard. The [reporting guide](docs/reporting.md) explains the denominators, filters and publication checks.
+After the data and statistical gates pass, a second SAS session reads the marts in read-only mode. Download the **education-reports** artifact for a five-page executive PDF, a six-sheet Excel workbook and an offline school dashboard. The [reporting guide](docs/reporting.md) explains the denominators, filters and publication checks.
 
-![Sample of the annual executive report with school-level scatter plots](docs/images/education-overview.png)
+![Executive report preview for the 100,000-student synthetic cohort](docs/images/education-overview.png)
 
 ## Run locally
 
