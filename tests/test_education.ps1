@@ -7,7 +7,7 @@ New-Item -ItemType Directory -Path $release -Force | Out-Null
 Push-Location $repo
 try {
     Copy-Item -Path "[0-9][0-9]_*.sas" -Destination $release
-    Copy-Item -Path main.sas,config,macros,src -Destination $release -Recurse -Force
+    Copy-Item -Path main.sas,config,expected,macros,src -Destination $release -Recurse -Force
 } finally { Pop-Location }
 
 function Invoke-EducationCase([string]$label, [string[]]$options, [string]$expectedFailure) {
@@ -28,7 +28,14 @@ function Invoke-EducationCase([string]$label, [string[]]$options, [string]$expec
     $csv = Join-Path $folder 'data.csv'
     if (-not (Test-Path "$folder\sas.log")) { throw "No archived log for $label" }
     [xml]$xml = Get-Content ci_out\junit.xml -Raw
-    if ($expectedFailure) {
+    if ($expectedFailure -eq 'statistics') {
+        $stats = Get-Content "$packet\stat_result.json" -Raw | ConvertFrom-Json
+        $slope = $stats.checks | Where-Object metric -eq 'slope'
+        if ($code -eq 0 -or $stats.passed -or !$stats.sysinfo -or !$slope -or $slope.passed -or
+            $result.gate -ne 'blocked' -or $result.critical -ne 0 -or
+            (Test-Path "$folder\warehouse.ready") -or (Test-Path "$packet\data.csv") -or
+            [int]$xml.testsuite.failures -eq 0) { throw "Incorrect statistical gate: $output" }
+    } elseif ($expectedFailure) {
         $failed = @($checks | Where-Object { $_.status -eq 'FAIL' })
         if ($result.missing_checks.Count -lt 1 -or $result.missing_checks[0] -isnot [string] -or
             $result.gate -ne 'blocked' -or $result.critical -lt 1 -or
@@ -43,6 +50,10 @@ function Invoke-EducationCase([string]$label, [string[]]$options, [string]$expec
             $code -ne 0 -or $checks.Count -ne 39 -or [int]$xml.testsuite.failures -ne 0) {
             throw "$label failed. $output"
         }
+        $stats = Get-Content "$packet\stat_result.json" -Raw | ConvertFrom-Json
+        if (!$stats.passed -or $stats.sysinfo -ne 0 -or $stats.checks.Count -ne 6 -or
+            ($label -eq 'full-release' -and $stats.reference -ne 'ci_2026') -or
+            ($label -eq 'unit' -and $stats.reference -ne 'sas_centered_sql')) { throw "Statistics failed for $label" }
         $rows = @(Import-Csv $csv)
         foreach ($r in $rows) {
             if ([int]$r.assessments -ne 4 * [int]$r.students -or
@@ -65,6 +76,7 @@ try {
         @(Select-String -Path ci_out\summary.txt -Pattern '^PASS  \d\d_').Count) {
         throw 'Legacy program count changed'
     }
+    $null = Invoke-EducationCase 'wrong-slope' @('-EducationOnly','-Fault','stat') 'statistics'
     $unit = @('-ProfileName','unit','-EducationOnly','-Year','2025')
     $first = Invoke-EducationCase 'unit' $unit ''
     $second = Invoke-EducationCase 'repeat' $unit ''

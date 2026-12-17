@@ -41,6 +41,14 @@ jobs:
           python-version: "3.12"
       - run: python ci/lint_sas.py
       - run: python -m unittest discover -s tests -p test_education_lint.py
+      - run: python -m unittest discover -s tests -p test_statistics.py
+      - name: Restrict baseline and validator changes to owner PRs
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != github.repository_owner
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git diff --exit-code "$BASE_SHA" HEAD -- expected config/stat_tolerance.csv ci/stat_validate.py .github/CODEOWNERS .github/workflows
 
   sas_run:
     needs: sas_lint
@@ -54,6 +62,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Run all SAS programs in one session
         shell: powershell
         env:
@@ -102,6 +113,9 @@ jobs:
     environment: production
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Copy the programs into a versioned release folder
         shell: powershell
         env:
@@ -113,7 +127,7 @@ jobs:
           $dest = Join-Path $prod "releases\$sha"
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
           Copy-Item -Path "[0-9][0-9]_*.sas" -Destination $dest
-          Copy-Item -Path main.sas,config,macros,src -Destination $dest -Recurse -Force
+          Copy-Item -Path main.sas,config,expected,macros,src -Destination $dest -Recurse -Force
           Write-Host "Copied the programs to $dest (not live yet: CURRENT.txt is unchanged)"
 
       - name: Smoke test - run the programs from the release folder
@@ -167,7 +181,7 @@ jobs:
       - name: Collect the programs
         run: |
           mkdir release
-          cp -R [0-9][0-9]_*.sas main.sas config macros src release/
+          cp -R [0-9][0-9]_*.sas main.sas config expected macros src release/
           echo "Released $(ls release | wc -l) programs from commit ${GITHUB_SHA::7}"
       - uses: actions/upload-artifact@v4
         with:

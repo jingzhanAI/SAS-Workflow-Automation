@@ -55,9 +55,13 @@ function Write-QualityBundle($directory, $sha, $rows, $required, $ok, $runId, $y
         $report.inputs.data_quality += 'data.csv'
         $report.inputs.statistical_testing += 'data.csv'
     }
+    if (Test-Path "$directory\stat_result.json") {
+        $report.inputs.statistical_testing += 'stat_result.json'
+        $report.inputs.audit += 'stat_result.json'
+    }
     $json = $report | ConvertTo-Json -Depth 6
     [IO.File]::WriteAllText("$directory\dq_result.json",$json,[Text.UTF8Encoding]::new($false))
-    foreach ($file in 'dq_result.json','summary.txt','junit.xml','dq_report.csv') {
+    foreach ($file in 'dq_result.json','summary.txt','junit.xml','dq_report.csv','stat_result.json','stat_sas.csv') {
         if (Test-Path -LiteralPath "$directory\$file") { Copy-Item -LiteralPath "$directory\$file" -Destination $dest }
     }
 }

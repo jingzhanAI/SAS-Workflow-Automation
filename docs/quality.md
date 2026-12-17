@@ -32,7 +32,7 @@ Within a run, dq_report.csv includes check_name, actual, expected, status, sever
 
 The quality-agents Actions artifact contains a year/run/agents directory. Use that agents directory as the quality root. The child folder identifies the tested GITHUB_SHA (a merge commit for default PR checkout). Match that SHA before consuming results. Runs without a commit use local for inspection only. Do not relabel a merge artifact as a PR head.
 
-dq_result.json contains schema_version, run_id, academic_year, commit, gate, required and observed counts, severity counts, missing_checks, checks and a role-to-files map named inputs. CSV values in checks are strings. Counts in the envelope are integers. Only consume data.csv when gate is passed. Treat a missing packet, a SHA mismatch or a failed workflow as unavailable. This gate describes the SAS batch only. The later integration tests, independent statistics and human deployment approval remain separate decisions.
+dq_result.json contains schema_version, run_id, academic_year, commit, gate, required and observed counts, severity counts, missing_checks, checks and a role-to-files map named inputs. CSV values in checks are strings. Counts in the envelope are integers. Only consume data.csv when gate is passed. Treat a missing packet, a SHA mismatch or a failed workflow as unavailable. The combined batch gate also requires [statistical validation](statistics.md). The later integration tests, independent statistics and human deployment approval remain separate decisions.
 
 | Consumer | Evidence and purpose |
 | --- | --- |

@@ -17,7 +17,7 @@ param(
     [ValidateSet('unit','ci','dev','performance')][string]$ProfileName='ci',
     [ValidateRange(2000,2100)][int]$Year=2026,
     [ValidateRange(1,2147483646)][int]$Seed=2026,
-    [ValidateSet('none','score','orphan','duplicate','blank')][string]$Fault='none',
+    [ValidateSet('none','score','orphan','duplicate','blank','stat')][string]$Fault='none',
     [string]$SourceLibrary,
     [string]$PreviousRun,
     [switch]$EducationOnly
@@ -65,6 +65,10 @@ if ($PreviousRun) {
         throw 'Specify a successful Phase 4 run of the preceding year and same profile.'
     }
     $env:EDU_PRIOR = "$prior\dw"
+}
+$env:STAT_BASELINE = 'no'
+if ($ProfileName -eq 'ci' -and $Year -eq 2026 -and $Seed -eq 2026 -and !$SourceLibrary) {
+    $env:STAT_BASELINE = 'yes'
 }
 $env:EDU_YEAR = "$Year"
 $env:EDU_COUNT = "$(@{unit=100;ci=1000;dev=100000;performance=1000000}[$ProfileName])"
@@ -150,8 +154,25 @@ if (-not $completed -or -not (Test-Path $checkFile) -or -not (Test-Path $export)
     }
 }
 
+$statSummary = 'Statistical gate NOT RUN'
+if ($completed -and (Test-Path $export)) {
+    $python = $env:STAT_PYTHON
+    if (!$python -and $env:pythonLocation) { $python = Join-Path $env:pythonLocation 'python.exe' }
+    if (!$python -and (Test-Path "$HOME\.local\bin\python3.15.exe")) { $python = "$HOME\.local\bin\python3.15.exe" }
+    if (!$python) { $python = 'python.exe' }
+    try {
+        $statSummary = & $python -I (Join-Path $PSScriptRoot 'stat_validate.py') $env:EDU_ROOT $env:STAT_BASELINE
+        if ($LASTEXITCODE -ne 0) { throw "Validation failed: $statSummary" }
+        $stats = Get-Content "$env:EDU_ROOT\stat_result.json" -Raw | ConvertFrom-Json
+        if ($stats.passed -ne $true -or $stats.checks.Count -ne 6 -or $stats.sysinfo -ne 0) {
+            throw 'Incomplete statistical evidence'
+        }
+    } catch {
+        $results['main.sas'].Errors += "Statistical gate blocked: $_"
+    }
+}
 # ---- report -------------------------------------------------------------------
-$report = @("SAS exit code: $exitCode", "Quality checks: $($dqRows.Count)/$($required.Count)")
+$report = @("SAS exit code: $exitCode", $statSummary, "Quality checks: $($dqRows.Count)/$($required.Count)")
 $report += @($dqRows | Where-Object severity -ne 'info' | ForEach-Object { "$($_.severity) $($_.message)" })
 $failed = 0
 $cases = @()

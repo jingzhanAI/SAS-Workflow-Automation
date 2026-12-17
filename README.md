@@ -4,6 +4,12 @@ Build a reproducible annual education dataset with SAS 9.4. Generate or replay s
 
 [System design and data dictionary](docs/education-etl.md) ? [SAS driver](main.sas) ? [Sample school report](data/sample/school_year_2026.csv) ? [39 checks](data/sample/checks_2026.csv)
 
+## Phase 6 | Statistical validation
+
+[Statistical framework](docs/statistics.md) | [SAS macros](macros/03_statistics.sas) | [Expected results](expected/ci_2026.csv) | [Python validator](ci/stat_validate.py)
+
+SAS/STAT and Python 3.10+ are required. The runner checks six school-level statistics before publishing. Set STAT_PYTHON to the Python executable if needed.
+
 ## Phase 5 | Data quality
 
 [Macro library](macros/01_controls.sas) | [Quality gate and agent interface](docs/quality.md) | [Example report](data/sample/dq_report_2026.csv)
@@ -16,7 +22,7 @@ The SAS job checks 39 required outcomes. Critical violations block publication. 
 
 ## Quick start
 
-From Windows PowerShell in this repository with SAS 9.4 installed, run one of these commands.
+From Windows PowerShell in this repository with SAS 9.4, SAS/STAT and Python installed, run one of these commands.
 
 ```powershell
 # Education pipeline only, 100 synthetic students

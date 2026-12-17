@@ -27,7 +27,7 @@ NAME_RE = re.compile(r"^\d{2}_[a-z0-9_]+\.sas$")
 PATH_RE = re.compile(r"""["'](?:/export/|/home/|/Users/|[A-Za-z]:\\)""")
 BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
 PAREN_RE = re.compile(r"\([^()]*\)")
-CREATE_RES = [re.compile(r"\bout\s*=\s*([\w.]+)", re.I),
+CREATE_RES = [re.compile(r"\bout(?:est)?\s*=\s*([\w.]+)", re.I),
               re.compile(r"\bcreate\s+table\s+([\w.]+)", re.I)]
 USE_RES = [re.compile(r"\bdata\s*=\s*([\w.]+)", re.I),
            re.compile(r"\bfrom\s+([\w.]+)", re.I),
