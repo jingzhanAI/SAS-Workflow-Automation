@@ -79,7 +79,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: jingzhanAI/SAS-Agentic-AI-system
-          ref: 6b308b99863001983209958de3c5f5a30ba58c8f
+          ref: 7eb387b9c51a40abc7426fe42fbb9e9803b8f09f
           path: .phase10
           persist-credentials: false
       - name: Validate school outputs and verify isolated SAS repair
@@ -116,6 +116,21 @@ jobs:
         with:
           name: phase11-evaluation
           path: ci_out/phase11/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Phase 12 verify 60 SAS faults with public replay data
+        shell: powershell
+        env:
+          SAS_EXE: ${{ vars.SAS_EXE }}
+        run: python .phase10/observatory.py replay --out ci_out/phase12
+      - name: Publish evaluation dashboard and SAS metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase12-observability
+          path: |
+            ci_out/phase12/dashboard.html
+            ci_out/phase12/report.json
           if-no-files-found: error
           retention-days: 30
       - name: Verify warehouse history, quality reports and failure gates

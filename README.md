@@ -23,6 +23,7 @@ Phases 1 through 3 shipped together in [fda5482](https://github.com/jingzhanAI/S
 | **Phase 9** | Delivered | SAS performance engineering on one million synthetic graduates | [Benchmark](benchmark/) / [Methodology](docs/performance.md) / [Report](docs/benchmark/benchmark.pdf) |
 | **Phase 10** | Delivered | Five-agent CI checks, fault injection and verified scratch repair | [Integration](docs/phase10.md) / [Companion agent project](https://github.com/jingzhanAI/SAS-Agentic-AI-system) |
 | **Phase 11** | Delivered | Claude SQL repair, independent audit and SAS replay | [Live metrics](https://github.com/jingzhanAI/SAS-Agentic-AI-system/blob/6b308b99863001983209958de3c5f5a30ba58c8f/evaluation/phase11.md) / [CI workflow](.github/workflows/sas-ci.yml) |
+| **Phase 12** | Delivered | 60-case SAS evaluation and observability | [Metrics and dashboard](https://github.com/jingzhanAI/SAS-Agentic-AI-system/tree/7eb387b9c51a40abc7426fe42fbb9e9803b8f09f/evaluation/phase12) |
 
 ## System architecture
 
@@ -167,6 +168,12 @@ These are recorded results for specific commits. Each link opens the correspondi
 **Scale test.** The [original ETL benchmark](docs/education-etl.md#validation-evidence) processed one million students and four million assessments in 25.41 seconds of local SAS time. It predates the warehouse and statistical checks. The default CI profile uses 1,000 students and 50 schools.
 
 **Statistical evidence.** The [Phase 6 reference](expected/ci_2026.csv) covers N, mean score, sample standard deviation, intercept, slope and R squared. The largest absolute difference between SAS and Python was 5.33 × 10⁻¹³ against a [tolerance](config/stat_tolerance.csv) of 10⁻⁸. Counts must match exactly. Other profiles, years, seeds and replay inputs use dynamic checks described in [statistical validation](docs/statistics.md).
+
+## Phase 12 evaluation dashboard
+
+[Open the evaluation and download its dashboard](https://github.com/jingzhanAI/SAS-Agentic-AI-system/tree/7eb387b9c51a40abc7426fe42fbb9e9803b8f09f/evaluation/phase12). Six program families cover classification, growth, summary statistics, ranking, macro eligibility and SQL joins. Forty development cases and twenty held-out cases passed the local Claude Pro study. The study measures bounded slot selection. Cost and timing exclude one unrecorded failed request.
+
+The Windows SAS job evaluates the pinned decisions with public replay inputs and uploads phase12-observability for 30 days. Open dashboard.html locally or read report.json. Replay requires no Claude credentials. The private study seed is excluded from both repositories.
 
 ## Live repair evaluation
 
