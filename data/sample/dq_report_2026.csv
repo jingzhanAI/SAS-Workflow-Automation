@@ -1,0 +1,40 @@
+check_name,actual,expected,status,severity,phase,rule,dataset,variable,warn_at,crit_at,message
+work.invalid_rules,0,0,PASS,info,policy,row_count,work.invalid_rules,,,,work.invalid_rules PASS observed 0 target 0
+work.bad_rules,0,0,PASS,info,policy,row_count,work.bad_rules,,,,work.bad_rules PASS observed 0 target 0
+missing_school_name,0,0,PASS,info,staging,missing_rate,raw.schools,school_name,0.01,0.05,missing_school_name PASS observed 0 target 0
+raw.students,1000,1000,PASS,info,staging,row_count,raw.students,,,,raw.students PASS observed 1000 target 1000
+raw.schools,50,50,PASS,info,staging,row_count,raw.schools,,,,raw.schools PASS observed 50 target 50
+raw.districts,5,5,PASS,info,staging,row_count,raw.districts,,,,raw.districts PASS observed 5 target 5
+raw.enrollment,1000,1000,PASS,info,staging,row_count,raw.enrollment,,,,raw.enrollment PASS observed 1000 target 1000
+raw.assessments,4000,4000,PASS,info,staging,row_count,raw.assessments,,,,raw.assessments PASS observed 4000 target 4000
+raw.attendance,1000,1000,PASS,info,staging,row_count,raw.attendance,,,,raw.attendance PASS observed 1000 target 1000
+raw.graduation,83,83,PASS,info,staging,row_count,raw.graduation,,,,raw.graduation PASS observed 83 target 83
+stage.bad_students,0,0,PASS,info,staging,row_count,stage.bad_students,,,,stage.bad_students PASS observed 0 target 0
+stage.bad_enrollment,0,0,PASS,info,staging,row_count,stage.bad_enrollment,,,,stage.bad_enrollment PASS observed 0 target 0
+stage.bad_assessments,0,0,PASS,info,staging,row_count,stage.bad_assessments,,,,stage.bad_assessments PASS observed 0 target 0
+stage.bad_attendance,0,0,PASS,info,staging,row_count,stage.bad_attendance,,,,stage.bad_attendance PASS observed 0 target 0
+stage.bad_graduation,0,0,PASS,info,staging,row_count,stage.bad_graduation,,,,stage.bad_graduation PASS observed 0 target 0
+stage.assessments,4000,4000,PASS,info,staging,row_count,stage.assessments,,,,stage.assessments PASS observed 4000 target 4000
+stage.enrollment,1000,1000,PASS,info,staging,row_count,stage.enrollment,,,,stage.enrollment PASS observed 1000 target 1000
+stage.attendance,1000,1000,PASS,info,staging,row_count,stage.attendance,,,,stage.attendance PASS observed 1000 target 1000
+stage.graduation,83,83,PASS,info,staging,row_count,stage.graduation,,,,stage.graduation PASS observed 83 target 83
+stage.dup_districts,0,0,PASS,info,staging,unique,stage.districts,district_id,,,stage.dup_districts PASS observed 0 target 0
+stage.dup_schools,0,0,PASS,info,staging,unique,stage.schools,school_id,,,stage.dup_schools PASS observed 0 target 0
+stage.dup_students,0,0,PASS,info,staging,unique,stage.students,student_id,,,stage.dup_students PASS observed 0 target 0
+stage.dup_enrollment,0,0,PASS,info,staging,unique,stage.enrollment,student_id academic_year,,,stage.dup_enrollment PASS observed 0 target 0
+stage.dup_attendance,0,0,PASS,info,staging,unique,stage.attendance,student_id academic_year,,,stage.dup_attendance PASS observed 0 target 0
+stage.dup_graduation,0,0,PASS,info,staging,unique,stage.graduation,student_id academic_year,,,stage.dup_graduation PASS observed 0 target 0
+stage.dup_assessments,0,0,PASS,info,staging,unique,stage.assessments,student_id academic_year subject,,,stage.dup_assessments PASS observed 0 target 0
+stage.student_year,1000,1000,PASS,info,relationships,row_count,stage.student_year,,,,stage.student_year PASS observed 1000 target 1000
+stage.bad_links,0,0,PASS,info,relationships,row_count,stage.bad_links,,,,stage.bad_links PASS observed 0 target 0
+work.invalid_history,0,0,PASS,info,dimensions,row_count,work.invalid_history,,,,work.invalid_history PASS observed 0 target 0
+work.active_schools,50,50,PASS,info,dimensions,row_count,work.active_schools,,,,work.active_schools PASS observed 50 target 50
+work.enroll_add,1000,1000,PASS,info,facts,row_count,work.enroll_add,,,,work.enroll_add PASS observed 1000 target 1000
+work.grad_add,83,83,PASS,info,facts,row_count,work.grad_add,,,,work.grad_add PASS observed 83 target 83
+work.test_add,4000,4000,PASS,info,facts,row_count,work.test_add,,,,work.test_add PASS observed 4000 target 4000
+work.failed_years,0,0,PASS,info,warehouse,row_count,work.failed_years,,,,work.failed_years PASS observed 0 target 0
+work.report_rows,1000,1000,PASS,info,warehouse,row_count,work.report_rows,,,,work.report_rows PASS observed 1000 target 1000
+work.school_year,50,50,PASS,info,load,row_count,work.school_year,,,,work.school_year PASS observed 50 target 50
+loaded_students,1000,1000,PASS,info,load,equality,work.school_year,,,,loaded_students PASS observed 1000 target 1000
+loaded_assessments,4000,4000,PASS,info,load,equality,work.school_year,,,,loaded_assessments PASS observed 4000 target 4000
+loaded_seniors,83,83,PASS,info,load,equality,work.school_year,,,,loaded_seniors PASS observed 83 target 83

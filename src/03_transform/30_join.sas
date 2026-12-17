@@ -23,6 +23,6 @@ data stage.bad_links;
   if nmiss(district_id,grade,tests,days_possible) or tests ne 4
      or (grade=12 and missing(graduated)) or (grade ne 12 and not missing(graduated));
 run;
-%check_count(stage.student_year,&edu_n);
-%check_count(stage.bad_links,0);
-%gate(relationships);
+%dq_rowcount(stage.student_year,&edu_n);
+%dq_rowcount(stage.bad_links,0);
+%dq_finish(relationships);

@@ -15,6 +15,7 @@ data raw.schools;
     district_id=ceil(school_id/10);
     school_name=cats('School-',put(school_id,z4.));
     if school_id=1 and &edu_year>=2027 then school_name='North Campus';
+    if school_id=1 and "&edu_fault"="blank" then school_name=' ';
     output;
   end;
 run;

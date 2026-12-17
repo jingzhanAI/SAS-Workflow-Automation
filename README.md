@@ -2,7 +2,13 @@
 
 Build a reproducible annual education dataset with SAS 9.4. Generate or replay seven synthetic source tables, validate keys and values, and publish student-year and school-year tables. The existing SAS examples, pull request checks, approval process and release rollback remain available.
 
-[System design and data dictionary](docs/education-etl.md) ? [SAS driver](main.sas) ? [Sample school report](data/sample/school_year_2026.csv) ? [38 checks](data/sample/checks_2026.csv)
+[System design and data dictionary](docs/education-etl.md) ? [SAS driver](main.sas) ? [Sample school report](data/sample/school_year_2026.csv) ? [39 checks](data/sample/checks_2026.csv)
+
+## Phase 5 | Data quality
+
+[Macro library](macros/01_controls.sas) | [Quality gate and agent interface](docs/quality.md) | [Example report](data/sample/dq_report_2026.csv)
+
+The SAS job checks 39 required outcomes. Critical violations block publication. Warnings remain visible in the job summary. Each run produces structured evidence for five agent roles.
 
 ## Phase 4 | Education warehouse
 

@@ -1,6 +1,7 @@
 /* Education pipeline entry point. Launch with ci/run_sas.ps1. */
 %include "config/00_environment.sas";
 %include "macros/01_controls.sas";
+%dq_init(&edu_root);
 %include "macros/02_rules.sas";
 %include "src/01_extract/10_generate.sas";
 %include "src/01_extract/11_extract.sas";

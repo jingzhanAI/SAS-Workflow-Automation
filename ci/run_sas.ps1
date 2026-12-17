@@ -17,7 +17,7 @@ param(
     [ValidateSet('unit','ci','dev','performance')][string]$ProfileName='ci',
     [ValidateRange(2000,2100)][int]$Year=2026,
     [ValidateRange(1,2147483646)][int]$Seed=2026,
-    [ValidateSet('none','score','orphan','duplicate')][string]$Fault='none',
+    [ValidateSet('none','score','orphan','duplicate','blank')][string]$Fault='none',
     [string]$SourceLibrary,
     [string]$PreviousRun,
     [switch]$EducationOnly
@@ -124,25 +124,35 @@ foreach ($line in Get-Content $log) {
     elseif ($line -match '^WARNING') { $results[$current].Warnings += "log line ${n}: $line" }
 }
 
+. (Join-Path $PSScriptRoot 'quality.ps1')
+$required = [IO.File]::ReadAllLines("$root\config\dq_required.txt")
+$dqRows = @()
+if (Test-Path "$env:EDU_ROOT\dq_report.csv") {
+    $dqRows = @(Import-Csv "$env:EDU_ROOT\dq_report.csv")
+}
+if (!(Test-QualityReport $dqRows $required)) {
+    $results['main.sas'].Errors += 'Quality gate blocked: incomplete, inconsistent or critical report.'
+}
 $checkFile = Join-Path $env:EDU_ROOT 'checks.csv'
 $export = Join-Path $env:EDU_ROOT 'data.csv'
 if (-not $completed -or -not (Test-Path $checkFile) -or -not (Test-Path $export)) {
     $results['main.sas'].Errors += 'Education pipeline did not complete or create required reports.'
 } else {
     $checks = @(Import-Csv $checkFile)
-    $unique = @($checks.check_name | Sort-Object -Unique)
+
     $schools = @(Import-Csv $export)
     $schoolCount = [math]::Min(500.0,[math]::Ceiling([int]$env:EDU_COUNT/20.0))
     if ($schools.Count -ne $schoolCount -or ($schools | Measure-Object students -Sum).Sum -ne [int]$env:EDU_COUNT) {
         $results['main.sas'].Errors += 'Exported school and enrollment counts do not reconcile.'
     }
-    if ($unique.Count -ne 38 -or $checks.Count -ne 38 -or @($checks | Where-Object { $_.status -ne 'PASS' }).Count) {
+    if ($checks.Count -ne $required.Count -or (Compare-Object $checks $dqRows -Property check_name,status,actual,expected)) {
         $results['main.sas'].Errors += 'Missing or failed education reconciliation checks.'
     }
 }
 
 # ---- report -------------------------------------------------------------------
-$report = @("SAS exit code: $exitCode", '')
+$report = @("SAS exit code: $exitCode", "Quality checks: $($dqRows.Count)/$($required.Count)")
+$report += @($dqRows | Where-Object severity -ne 'info' | ForEach-Object { "$($_.severity) $($_.message)" })
 $failed = 0
 $cases = @()
 foreach ($name in $results.Keys) {
@@ -170,6 +180,7 @@ Set-Content -Path (Join-Path $out 'junit.xml') -Value $junit -Encoding UTF8
 
 # Retain evidence for this partition even when a later invocation reuses ci_out.
 Copy-Item -LiteralPath $log,(Join-Path $out 'summary.txt'),(Join-Path $out 'junit.xml') -Destination $env:EDU_ROOT
+Write-QualityBundle $env:EDU_ROOT $env:GITHUB_SHA $dqRows $required ($failed -eq 0 -and $exitCode -lt 2) $runId $Year
 if ($failed -gt 0 -or $exitCode -ge 2) { exit 1 }
 
 Set-Content -LiteralPath (Join-Path $env:EDU_ROOT 'warehouse.ready') -Value $runId

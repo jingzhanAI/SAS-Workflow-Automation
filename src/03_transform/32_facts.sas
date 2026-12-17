@@ -18,10 +18,10 @@ proc sql;
     from stage.assessments a inner join work.keys_now k on a.student_id=k.student_id
     inner join dw.dim_subject s on a.subject=s.subject;
 quit;
-%check_count(work.enroll_add,&edu_n);
-%check_count(work.grad_add,floor(&edu_n/12));
-%check_count(work.test_add,4*&edu_n);
-%gate(facts);
+%dq_rowcount(work.enroll_add,&edu_n);
+%dq_rowcount(work.grad_add,floor(&edu_n/12));
+%dq_rowcount(work.test_add,4*&edu_n);
+%dq_finish(facts);
 proc append base=dw.fact_enrollment data=work.enroll_add;
 run;
 proc append base=dw.fact_assessment data=work.test_add;
@@ -56,8 +56,8 @@ proc sql;
       and e.school_sk=g.school_sk and e.year_sk=g.year_sk
     where y.academic_year=&edu_year;
 quit;
-%check_count(work.failed_years,0);
-%check_count(work.report_rows,&edu_n);
-%gate(warehouse);
+%dq_rowcount(work.failed_years,0);
+%dq_rowcount(work.report_rows,&edu_n);
+%dq_finish(warehouse);
 proc export data=work.audit_years outfile="&edu_root/fact_totals.csv" dbms=csv replace;
 run;

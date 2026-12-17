@@ -1,0 +1,7 @@
+[
+  {"type":"unique","column":"school_id","severity":"critical"},
+  {"type":"missing_rate","column":"school_id","max":0,"severity":"critical"},
+  {"type":"range","column":"avg_score","min":0,"max":100,"severity":"critical"},
+  {"type":"range","column":"pass_rate","min":0,"max":1,"severity":"critical"},
+  {"type":"range","column":"attendance_rate","min":0,"max":1,"severity":"critical"}
+]

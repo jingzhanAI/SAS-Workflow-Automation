@@ -1,0 +1,4 @@
+{
+  "column":"students",
+  "expected":{"n":50,"nmiss":0,"mean":20,"std":0,"min":20,"max":20,"total":1000}
+}

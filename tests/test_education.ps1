@@ -17,17 +17,30 @@ function Invoke-EducationCase([string]$label, [string[]]$options, [string]$expec
     if (-not $line) { throw "$label did not start. $output" }
     $folder = $line.Substring('Education run: '.Length)
     $checks = @(Import-Csv (Join-Path $folder 'checks.csv'))
+    $bundle = @(Get-ChildItem "$folder\agents" -Directory)
+    if ($bundle.Count -ne 1) { throw "Missing agent export: $label" }
+    $result = Get-Content "$folder\dq_result.json" -Raw | ConvertFrom-Json
+    $packet = $bundle[0].FullName
+    if ($result.schema_version -ne '1.0' -or $result.observed -ne $checks.Count -or
+        $result.inputs.PSObject.Properties.Name.Count -ne 5 -or
+        !(Test-Path "$packet\dq_result.json") -or !(Test-Path "$packet\dq_report.csv") -or
+        ($env:GITHUB_SHA -and $bundle[0].Name -ne $env:GITHUB_SHA)) { throw "Invalid packet: $label" }
     $csv = Join-Path $folder 'data.csv'
     if (-not (Test-Path "$folder\sas.log")) { throw "No archived log for $label" }
     [xml]$xml = Get-Content ci_out\junit.xml -Raw
     if ($expectedFailure) {
         $failed = @($checks | Where-Object { $_.status -eq 'FAIL' })
-        if ($code -eq 0 -or $expectedFailure -notin $failed.check_name -or
+        if ($result.missing_checks.Count -lt 1 -or $result.missing_checks[0] -isnot [string] -or
+            $result.gate -ne 'blocked' -or $result.critical -lt 1 -or
+            (Test-Path "$packet\data.csv") -or (Test-Path "$folder\warehouse.ready") -or
+            $code -eq 0 -or $expectedFailure -notin $failed.check_name -or
             (Test-Path $csv) -or [int]$xml.testsuite.failures -eq 0) {
             throw "$label did not block as expected. $output"
         }
     } else {
-        if ($code -ne 0 -or $checks.Count -ne 38 -or [int]$xml.testsuite.failures -ne 0) {
+        if ($result.gate -ne 'passed' -or $result.critical -ne 0 -or
+            $result.warning -ne [int]($label -eq 'warning') -or !(Test-Path "$packet\data.csv") -or
+            $code -ne 0 -or $checks.Count -ne 39 -or [int]$xml.testsuite.failures -ne 0) {
             throw "$label failed. $output"
         }
         $rows = @(Import-Csv $csv)
@@ -83,6 +96,20 @@ try {
     $after = Invoke-EducationCase 'warehouse-2028' @('-ProfileName','ci','-EducationOnly','-Year','2028','-PreviousRun',$later) ''
     if (@(Import-Csv "$after\school_history.csv").Count -ne 51 -or
         @(Import-Csv "$after\fact_totals.csv").Count -ne 3) { throw 'Unchanged school version duplicated' }
+    $null = Invoke-EducationCase 'warning' @('-EducationOnly','-Fault','blank') ''
+    $null = Invoke-EducationCase 'critical-missing' ($unit + @('-Fault','blank')) 'missing_school_name'
+    . (Join-Path $repo 'ci\quality.ps1')
+    $required = @(Get-Content config\dq_required.txt)
+    $rows = @(Import-Csv "$smoke\dq_report.csv")
+    if (!(Test-QualityReport $rows $required)) { throw 'Valid report rejected' }
+    $rows[0].check_name = 'unknown'
+    if (Test-QualityReport $rows $required) { throw 'Substituted ID accepted' }
+    $rows[0].check_name = $rows[1].check_name
+    if (Test-QualityReport $rows $required) { throw 'Duplicate ID accepted' }
+    $rows = @(Import-Csv "$smoke\dq_report.csv")
+    $rows[0].severity = 'unknown'
+    if (Test-QualityReport $rows $required) { throw 'Unknown severity accepted' }
+    Write-Host 'PASS report tampering checks'
     $rules = Get-Content config\rules.csv -Raw
     Set-Content config\rules.csv ($rules.Replace('2027,2100','2026,2100')) -Encoding ASCII -NoNewline
     $null = Invoke-EducationCase 'overlap' $unit 'work.bad_rules'

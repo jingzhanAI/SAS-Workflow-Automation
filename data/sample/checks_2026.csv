@@ -1,6 +1,7 @@
 check_name,actual,expected,status
 work.invalid_rules,0,0,PASS
 work.bad_rules,0,0,PASS
+missing_school_name,0,0,PASS
 raw.students,1000,1000,PASS
 raw.schools,50,50,PASS
 raw.districts,5,5,PASS

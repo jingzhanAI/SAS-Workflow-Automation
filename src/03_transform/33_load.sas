@@ -18,11 +18,11 @@ proc sql noprint;
     into :loaded_students trimmed,:loaded_tests trimmed,:loaded_seniors trimmed
     from work.school_year;
 quit;
-%check_count(work.school_year,&edu_schools);
-%reconcile(loaded_students,&loaded_students,&edu_n);
-%reconcile(loaded_assessments,&loaded_tests,4*&edu_n);
-%reconcile(loaded_seniors,&loaded_seniors,floor(&edu_n/12));
-%gate(load);
+%dq_rowcount(work.school_year,&edu_schools);
+%dq_equal(loaded_students,&loaded_students,&edu_n,table=work.school_year);
+%dq_equal(loaded_assessments,&loaded_tests,4*&edu_n,table=work.school_year);
+%dq_equal(loaded_seniors,&loaded_seniors,floor(&edu_n/12),table=work.school_year);
+%dq_finish(load);
 
 data mart.student_year;
   set stage.student_year;

@@ -60,12 +60,20 @@ jobs:
           SAS_EXE: ${{ vars.SAS_EXE }}
           FAIL_ON_WARNING: ${{ vars.FAIL_ON_WARNING }}
         run: powershell -NoProfile -ExecutionPolicy Bypass -File ci/run_sas.ps1
-      - name: Verify warehouse history and policy failure gates
+      - name: Verify warehouse history, quality reports and failure gates
         shell: powershell
         env:
           SAS_EXE: ${{ vars.SAS_EXE }}
           FAIL_ON_WARNING: ${{ vars.FAIL_ON_WARNING }}
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_education.ps1
+      - name: Publish agent evidence for the tested commit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-agents
+          path: ci_out/education/*/*/agents/**
+          if-no-files-found: error
+          retention-days: 7
       - name: Show the check summary on the run page
         if: always()
         shell: powershell

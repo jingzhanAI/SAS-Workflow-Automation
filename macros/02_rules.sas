@@ -19,9 +19,9 @@ proc sql;
   group by c.academic_year having count(p.first_year) ne 1;
   create table work.invalid_rules as select * from work.policies where valid=0;
 quit;
-%check_count(work.invalid_rules,0);
-%check_count(work.bad_rules,0);
-%gate(policy);
+%dq_rowcount(work.invalid_rules,0);
+%dq_rowcount(work.bad_rules,0);
+%dq_finish(policy);
 proc sql noprint;
   select pass_score,min_attendance into :edu_pass trimmed,:edu_min trimmed
   from work.policies where &edu_year between first_year and last_year;
