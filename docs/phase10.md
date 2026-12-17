@@ -1,6 +1,6 @@
 # Five-agent release checks
 
-The [SAS job](../.github/workflows/sas-ci.yml) checks out the [reviewed agent CLI](https://github.com/jingzhanAI/SAS-Agentic-AI-system/blob/a8407cdff08f3186f35cc35fafc43fed3a4a5aed/release_gate.py) by immutable SHA. Update that pin by review after the companion contract tests pass. The companion checkout is CI tooling and stays outside the deployed SAS programs.
+The [SAS job](../.github/workflows/sas-ci.yml) checks out the [reviewed agent CLI](https://github.com/jingzhanAI/SAS-Agentic-AI-system/blob/6b308b99863001983209958de3c5f5a30ba58c8f/release_gate.py) by immutable SHA. Update that pin by review after the companion contract tests pass. The companion checkout is CI tooling and stays outside the deployed SAS programs.
 
 ```mermaid
 flowchart TD

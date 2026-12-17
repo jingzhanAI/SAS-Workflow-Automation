@@ -79,7 +79,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: jingzhanAI/SAS-Agentic-AI-system
-          ref: a8407cdff08f3186f35cc35fafc43fed3a4a5aed
+          ref: 6b308b99863001983209958de3c5f5a30ba58c8f
           path: .phase10
           persist-credentials: false
       - name: Validate school outputs and verify isolated SAS repair
@@ -102,6 +102,22 @@ jobs:
           path: ci_out/phase10/
           if-no-files-found: error
           retention-days: 7
+      - name: Replay Claude proposals and negative control against SAS
+        shell: powershell
+        env:
+          SAS_EXE: ${{ vars.SAS_EXE }}
+        run: |
+          python .phase10/sas_eval.py --out ci_out/phase11/repairs.json
+          if ($LASTEXITCODE) { exit 1 }
+          python .phase10/audit_control.py --out ci_out/phase11/control.json
+      - name: Publish Phase 11 SAS replay
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase11-evaluation
+          path: ci_out/phase11/
+          if-no-files-found: error
+          retention-days: 30
       - name: Verify warehouse history, quality reports and failure gates
         shell: powershell
         env:
