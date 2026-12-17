@@ -44,6 +44,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_statistics.py
       - run: python -m unittest discover -s tests -p test_recovery.py
       - run: python -m unittest discover -s tests -p test_benchmark.py
+      - run: python -m unittest discover -s tests -p test_history.py
       - name: Restrict baseline and validator changes to owner PRs
         if: github.event_name == 'pull_request' && github.event.pull_request.user.login != github.repository_owner
         env:
@@ -73,13 +74,16 @@ jobs:
         env:
           SAS_EXE: ${{ vars.SAS_EXE }}
           FAIL_ON_WARNING: ${{ vars.FAIL_ON_WARNING }}
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File ci/run_sas.ps1
+        run: |
+          $job = [guid]::NewGuid().ToString('N')
+          "PRIMARY_JOB=$job" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          powershell -NoProfile -ExecutionPolicy Bypass -File ci/run_sas.ps1 -JobId $job
       - name: Load reviewed agent version
         if: "!cancelled() && (steps.primary.outcome == 'success' || steps.primary.outcome == 'failure')"
         uses: actions/checkout@v4
         with:
           repository: jingzhanAI/SAS-Agentic-AI-system
-          ref: 7eb387b9c51a40abc7426fe42fbb9e9803b8f09f
+          ref: fb99965957b0558f5a267b9a4547bc863a9b297e
           path: .phase10
           persist-credentials: false
       - name: Validate school outputs and verify isolated SAS repair
@@ -166,6 +170,13 @@ jobs:
           path: ci_out/benchmark/*/*
           if-no-files-found: error
           retention-days: 30
+      - name: Record main performance and quality history
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && env.PRIMARY_JOB != ''
+        shell: powershell
+        env:
+          PROD_DIR: ${{ vars.PROD_DIR }}
+          RESULT: ${{ job.status }}
+        run: python ci/history.py ci --status $env:RESULT --agent fb99965957b0558f5a267b9a4547bc863a9b297e
       - name: Publish agent evidence for the tested commit
         if: always()
         uses: actions/upload-artifact@v4
@@ -240,7 +251,9 @@ jobs:
           $script = Join-Path $env:GITHUB_WORKSPACE 'ci\run_sas.ps1'
           # run_sas.ps1 works in the current folder, so run it inside the release folder
           Push-Location $dest
-          & powershell -NoProfile -ExecutionPolicy Bypass -File $script
+          $job = [guid]::NewGuid().ToString('N')
+          "SMOKE_JOB=$job" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          & powershell -NoProfile -ExecutionPolicy Bypass -File $script -JobId $job
           $code = $LASTEXITCODE
           Pop-Location
           if ($code -ne 0) {
@@ -267,6 +280,22 @@ jobs:
           }
           Set-Content -Path $cur -Value $sha
           Write-Host "Deployed $sha. CURRENT.txt now points to it."
+
+      - name: Record production smoke and release status
+        if: always() && env.SMOKE_JOB != ''
+        shell: powershell
+        env:
+          PROD_DIR: ${{ vars.PROD_DIR }}
+          RESULT: ${{ job.status }}
+        run: python ci/history.py production --status $env:RESULT --agent fb99965957b0558f5a267b9a4547bc863a9b297e
+      - name: Publish history dashboard and SQLite backup
+        if: always() && env.SMOKE_JOB != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase13-history
+          path: ci_out/history/
+          retention-days: 30
+          if-no-files-found: error
 
   deploy_artifact:                 # used until your SAS runner is set up
     needs: sas_lint

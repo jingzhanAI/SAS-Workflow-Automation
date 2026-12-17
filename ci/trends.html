@@ -1,0 +1,69 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SAS release history</title>
+<style>
+*{box-sizing:border-box}body{background:#f1f5f7;margin:0;color:#142f43;font:15px/1.5 "Segoe UI",sans-serif}header{background:#112f43;color:white}
+main{max-width:1220px;padding:22px;margin:auto}h1,h2,p{margin:0}h1{font-size:31px;letter-spacing:-1px}h2{font-size:18px}small,.dim{font-size:13px;color:#526b7e}
+.tag{font-size:11px;font-weight:700;letter-spacing:2px;color:#85e2d0}nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.grid,.cards{display:grid;grid-template-columns:1.3fr 1fr;gap:15px;margin:0 0 15px}.cards{grid-template-columns:repeat(4,1fr)}
+section,article{border:1px solid #d8e1e6;background:white;border-radius:12px;padding:19px;min-width:0}strong{display:block;font-size:27px;letter-spacing:-.8px}
+select{background:white;color:#163448;padding:6px 10px;border:1px solid #c6d6dd;border-radius:6px;font:inherit}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px}
+td,th{text-align:right;padding:8px;border-bottom:1px solid #e5ecee}td:first-child,th:first-child{text-align:left}th{font-size:12px;color:#54697b}
+.sc{overflow:auto}.ok{color:#007765}.warn{color:#a24817}.row{display:flex;align-items:center;gap:10px;margin:12px 0;font-size:13px}
+.track{display:flex;flex:1;height:16px;background:#edf3f4;overflow:hidden;border-radius:4px}.gen{background:#037f79}.audit{background:#4e60af}
+i{height:10px;width:10px;display:inline-block;margin-right:5px;border-radius:2px}#plot{width:100%;display:block;margin:12px 0}
+#alerts p{border-left:3px solid #d89144;background:#fffaef;padding:8px 10px;margin-top:9px;font-size:14px;overflow-wrap:anywhere}
+#alerts,.scroll{max-height:275px;overflow:auto}a{color:#066b79}footer{padding-top:14px}code{font-size:13px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}.cards{grid-template-columns:1fr 1fr}main{padding:12px}section,article{padding:13px}strong{font-size:22px}}
+</style>
+<header><main><nav><div><div class=tag>SAS OPERATIONS &nbsp; / &nbsp; PHASE 13</div><h1>Release history</h1></div><div id=latest></div></nav></main></header>
+<main><div class=cards id=cards></div>
+<div class=grid><section><nav><h2>Million-row benchmark</h2><select id=method aria-label="Benchmark method"><option value=sql>SQL join</option><option value=hash>Hash</option><option value=merge>Merge</option><option value=indexed>Indexed lookup</option><option value=filter_yes>Index filter</option><option value=parallel>Parallel</option></select></nav>
+<div class=dim>Median seconds by CI commit · lower is faster</div><svg id=plot viewBox="0 0 600 220" role="img" aria-label="Benchmark wall times by commit"></svg><div class=dim id=baseline></div>
+</section>
+<section><h2>Claude Pro · recorded list cost</h2><div class=dim><i class=gen></i>Repair &nbsp; <i class=audit></i>Audit &nbsp; / &nbsp; USD per live study</div><div id=cost></div>
+<div class=sc><table><thead><tr><th>Study</th><th>Verified</th><th>Tokens</th><th>Batch p50</th></tr></thead><tbody id=studies></tbody></table></div><p id=notes class=dim></p></section></div>
+<div class=grid><section><nav><h2>Quality and release checks</h2><select id=stage aria-label="Run stage"><option value="">All stages</option><option>ci</option><option>production</option></select></nav>
+<div class="scroll sc"><table><thead><tr><th>Commit</th><th>Stage</th><th>Checks</th><th>Gate</th><th>Job</th></tr></thead><tbody id=runs></tbody></table></div></section>
+<section><nav><h2>Alert history</h2><select id=kind aria-label="Alert type"><option value="">All types</option><option>performance</option><option>quality</option><option>pipeline</option></select></nav>
+<div id=alerts></div></section></div>
+<section><h2>Token ledger</h2><div class=sc><table><thead><tr><th>Study</th><th>Role</th><th>Calls</th><th>Input</th><th>Cache write</th><th>Cache read</th><th>Output</th><th>List USD</th></tr></thead><tbody id=tokens></tbody></table></div></section>
+<footer class=dim>Snapshots from main and production smoke tests. Performance alerts require at least three matching prior runs, a 25% increase and 0.05 s absolute delay. Replays never add model charges. Click a commit for GitHub Actions.</footer></main>
+<script>
+const d=__HISTORY__, $=id=>document.getElementById(id), runs=d.runs.slice().reverse(), short=r=>r.sha.slice(0,7), lookup=id=>runs.find(r=>r.id===id), total=(a,k)=>a.reduce((s,x)=>s+x[k],0);
+function node(p,t,v,c){let e=document.createElement(t);e.textContent=v;if(c)e.className=c;p.append(e);return e}
+function row(id,vals){let tr=node($(id),'tr','');return vals.map(v=>node(tr,'td',v))}
+function card(label,val,note){let x=node($('cards'),'article','');node(x,'small',label);node(x,'strong',val);node(x,'small',note)}
+const last=runs[0], prod=runs.find(x=>x.stage==='production'&&x.status==='success'), recent=d.evaluations.at(-1);
+$('latest').textContent='Latest record · '+last.stamp.slice(0,16).replace('T',' ')+' UTC';
+card('Last verified release',prod?short(prod):'—',prod?'Production smoke passed':'No smoke record');
+card('Latest quality checks',(last.observed??'—')+' / '+(last.required??'—'),last.stage+' · '+last.gate);
+card('Model recovery',recent.recovered+' / '+recent.cases,recent.version+' · '+recent.wrong+' wrong');
+card('Alerts recorded',d.alerts.length,d.alerts.filter(a=>a.kind==='quality').length+' quality events');
+function graph(){
+ let list=d.timings.filter(x=>x.method===$('method').value).slice(-8), svg=$('plot');svg.replaceChildren();
+ let max=Math.max(...list.map(x=>x.seconds))*1.22, step=554/list.length;
+ function draw(tag,attrs,value=''){let e=document.createElementNS(svg.namespaceURI,tag);for(let k in attrs)e.setAttribute(k,attrs[k]);e.textContent=value;svg.append(e);return e}
+ for(let i=0;i<=4;i++)draw('line',{x1:15,x2:585,y1:180-i*40,y2:180-i*40,stroke:'#e2eaef'})
+ list.forEach((v,i)=>{let x=23+step*(i+.5),h=160*v.seconds/max, w=Math.min(65,step*.6),alert=d.alerts.some(a=>a.id===v.id&&a.item===v.method);
+ draw('rect',{x:x-w/2,y:180-h,width:w,height:h,rx:4,fill:alert?'#c96d32':'#037f79'});
+ for(let [y,label] of [[172-h,v.seconds.toFixed(3)],[203,short(lookup(v.id))]])draw('text',{x,y,fill:'#19384a','font-size':14,'text-anchor':'middle'},label)})
+ let v=list.at(-1);$('baseline').textContent=v?.baseline?'Latest vs rolling median of matching runs · '+v.baseline.toFixed(3)+' s baseline · '+((v.seconds/v.baseline-1)*100).toFixed(1)+'%':'Collecting comparable runs'
+}
+const groups=d.evaluations.map(e=>d.usage.filter(u=>u.version===e.version)),peak=Math.max(...groups.map(g=>total(g,'usd')));
+d.evaluations.forEach((e,i)=>{let g=groups[i],r=node($('cost'),'div','','row');node(r,'b',e.version);let track=node(r,'div','','track');
+ for(let u of g){let x=node(track,'div','',u.role==='gen'?'gen':'audit');x.style.width=100*u.usd/peak+'%';x.title=u.role+' $'+u.usd.toFixed(5);
+ row('tokens',[e.version,u.role==='gen'?'Repair':'Audit',u.calls,u.input,u.cache_write,u.cache_read,u.output,'$'+u.usd.toFixed(5)])}
+ node(r,'b','$'+total(g,'usd').toFixed(4));row('studies',[e.version,e.recovered+'/'+e.cases,['input','output','cache_read','cache_write'].reduce((a,k)=>a+total(g,k),0).toLocaleString('en-US'),e.latency.toFixed(2)+' s']);
+ if(e.note)node($('notes'),'span',e.version+' · '+e.note)
+})
+function render(){
+ $('runs').replaceChildren();$('alerts').replaceChildren()
+ for(let r of runs.filter(x=>!$('stage').value||x.stage===$('stage').value)){
+ let cells=row('runs',['',r.stage,(r.observed??'—')+'/'+(r.required??'—'),r.gate,r.status])
+ let a=node(cells[0],'a',short(r));a.href='https://github.com/jingzhanAI/SAS-Workflow-Automation/actions/runs/'+r.id.split('.')[0];a.title=r.stamp;
+ cells[3].className=r.gate==='passed'?'ok':'warn'}
+ for(let a of d.alerts.slice().reverse().filter(a=>!$('kind').value||a.kind===$('kind').value))node($('alerts'),'p',short(lookup(a.id))+' · '+a.kind+' / '+a.item+' · '+a.detail)
+ if(!$('alerts').children.length)node($('alerts'),'p','No matching alerts.')
+}
+$('method').onchange=graph;$('stage').onchange=$('kind').onchange=render;graph();render()
+</script></html>

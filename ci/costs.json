@@ -1,0 +1,80 @@
+[
+  {
+    "version": "Phase 12",
+    "suite": "60c430ef5ee67565614537faa93378fdf59daad22f5a88a2cc736fcf860eb0c1",
+    "n": 60,
+    "recovered": 60,
+    "rate": 1.0,
+    "invalid": 0,
+    "wrong": 0,
+    "wrong_rate": 0.0,
+    "false_accepts": 0,
+    "roles": [
+      {
+        "role": "gen",
+        "model": "claude-sonnet-5-5",
+        "input": 14,
+        "output": 4461,
+        "cache_write": 9488,
+        "cache_read": 2876,
+        "usd": 0.08287760000000001,
+        "calls": 7,
+        "retries": 1,
+        "seconds": 38.588
+      },
+      {
+        "role": "critic",
+        "model": "claude-sonnet-5-5",
+        "input": 12,
+        "output": 6043,
+        "cache_write": 9629,
+        "cache_read": 0,
+        "usd": 0.09897,
+        "calls": 6,
+        "retries": 0,
+        "seconds": 47.212
+      }
+    ],
+    "note": "Macro generation needed two JSON retries. The first failed request has no usage or timing record.",
+    "median_batch": 14.12
+  },
+  {
+    "version": "Phase 13",
+    "suite": "60c430ef5ee67565614537faa93378fdf59daad22f5a88a2cc736fcf860eb0c1",
+    "n": 60,
+    "recovered": 60,
+    "rate": 1.0,
+    "invalid": 0,
+    "wrong": 0,
+    "wrong_rate": 0.0,
+    "false_accepts": 0,
+    "roles": [
+      {
+        "role": "gen",
+        "model": "claude-sonnet-5-5",
+        "input": 12,
+        "output": 4014,
+        "cache_write": 2326,
+        "cache_read": 8211,
+        "usd": 0.0502891,
+        "calls": 6,
+        "retries": 0,
+        "seconds": 34.696
+      },
+      {
+        "role": "critic",
+        "model": "claude-sonnet-5-5",
+        "input": 12,
+        "output": 5734,
+        "cache_write": 2324,
+        "cache_read": 7305,
+        "usd": 0.0673905,
+        "calls": 6,
+        "retries": 0,
+        "seconds": 44.186
+      }
+    ],
+    "note": "",
+    "median_batch": 13.232
+  }
+]
