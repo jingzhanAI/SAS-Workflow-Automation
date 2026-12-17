@@ -5,6 +5,7 @@
   datasets created by 01_prep.sas are visible to later programs. The job fails
   if the SAS log has any ERROR line (or WARNING, if FAIL_ON_WARNING=yes).
 
+  The education ETL runs last. -EducationOnly skips the legacy sample.
   Output folder ci_out\ (kept as job artifacts):
     sas.log, sas.lst, results.html + graphs, summary.txt, junit.xml
 
@@ -12,6 +13,14 @@
     SAS_EXE          full path to sas.exe (default: standard SAS 9.4 location)
     FAIL_ON_WARNING  "yes" to fail on WARNING lines too
 #>
+param(
+    [ValidateSet('unit','ci','dev','performance')][string]$ProfileName='ci',
+    [ValidateRange(2000,2100)][int]$Year=2026,
+    [ValidateRange(1,2147483646)][int]$Seed=2026,
+    [ValidateSet('none','score','orphan','duplicate')][string]$Fault='none',
+    [string]$SourceLibrary,
+    [switch]$EducationOnly
+)
 $ErrorActionPreference = 'Stop'
 $root = (Get-Location).Path
 $out  = Join-Path $root 'ci_out'
@@ -35,7 +44,30 @@ if (Test-Path $exFile) {
 $programs = @(Get-ChildItem -Path $root -Filter '*.sas' |
               Where-Object { $_.Name -match '^\d{2}_.+\.sas$' -and $exclude -notcontains $_.Name } |
               Sort-Object Name)
-if ($programs.Count -eq 0) { Write-Host 'No NN_*.sas programs found.'; exit 0 }
+if ($EducationOnly) { $programs = @() }
+$programs += Get-Item -LiteralPath (Join-Path $root 'main.sas')
+$env:EDU_SOURCE = 'GENERATE'
+if ($SourceLibrary) {
+    if ($Fault -ne 'none') { throw 'Fault injection only applies to generated data.' }
+    $source = Get-Item -LiteralPath $SourceLibrary
+    if (-not $source.PSIsContainer -or $source.FullName -match '[&%"]') {
+        throw 'Expected a SAS library directory without macro triggers.'
+    }
+    $env:EDU_SOURCE = $source.FullName
+}
+$env:EDU_YEAR = "$Year"
+$env:EDU_COUNT = "$(@{unit=100;ci=1000;dev=100000;performance=1000000}[$ProfileName])"
+$env:EDU_SEED = "$Seed"
+$env:EDU_FAULT = $Fault.ToLowerInvariant()
+$runId = [guid]::NewGuid().ToString('N')
+$env:EDU_ROOT = Join-Path $out "education\$Year\$runId"
+foreach ($layer in 'raw','stage','mart') {
+    New-Item -ItemType Directory -Path (Join-Path $env:EDU_ROOT $layer) -Force | Out-Null
+}
+Write-Host "Education run: $env:EDU_ROOT"
+@{run_id=$runId; year=$Year; seed=$Seed; students=[int]$env:EDU_COUNT; profile=$ProfileName;
+  generated=(-not $SourceLibrary); fault=$Fault; commit=$env:GITHUB_SHA} | ConvertTo-Json |
+    Set-Content -LiteralPath (Join-Path $env:EDU_ROOT 'run.json') -Encoding UTF8
 
 # ---- build one driver program that %includes them all ----------------------
 $outSas = $out -replace '\\', '/'
@@ -58,10 +90,12 @@ Set-Content -Path $driver -Value $lines -Encoding ASCII
 # ---- run SAS in batch -------------------------------------------------------
 $log = Join-Path $out 'sas.log'
 $lst = Join-Path $out 'sas.lst'
-$sasArgs = @('-sysin', "`"$driver`"", '-log', "`"$log`"", '-print', "`"$lst`"",
+$sasUser = Join-Path $out "sasuser-$runId"
+New-Item -ItemType Directory -Path $sasUser | Out-Null
+$sasArgs = @('-sasuser', "`"$sasUser`"", '-sysin', "`"$driver`"", '-log', "`"$log`"", '-print', "`"$lst`"",
              '-nosplash', '-nologo', '-noicon', '-nostatuswin', '-noterminal')
 Write-Host "Running $($programs.Count) program(s) with $sasExe ..."
-$proc = Start-Process -FilePath $sasExe -ArgumentList $sasArgs -Wait -PassThru -NoNewWindow
+$proc = Start-Process -FilePath $sasExe -ArgumentList $sasArgs -Wait -PassThru -WindowStyle Hidden -WorkingDirectory $root
 $exitCode = $proc.ExitCode
 if (-not (Test-Path $log)) { Write-Host "SAS wrote no log (exit code $exitCode)."; exit 2 }
 
@@ -69,12 +103,31 @@ if (-not (Test-Path $log)) { Write-Host "SAS wrote no log (exit code $exitCode).
 $results = [ordered]@{ '(setup)' = @{ Errors = @(); Warnings = @() } }
 foreach ($p in $programs) { $results[$p.Name] = @{ Errors = @(); Warnings = @() } }
 $current = '(setup)'
+$completed = $false
 $n = 0
 foreach ($line in Get-Content $log) {
     $n++
+    if ($line -match '^NOTE: EDUCATION COMPLETE year=') { $completed = $true }
     if ($line -match '^NOTE: CI-PROGRAM-START (\S+)') { $current = $Matches[1]; continue }
     if ($line -match '^ERROR')       { $results[$current].Errors   += "log line ${n}: $line" }
     elseif ($line -match '^WARNING') { $results[$current].Warnings += "log line ${n}: $line" }
+}
+
+$checkFile = Join-Path $env:EDU_ROOT 'checks.csv'
+$export = Join-Path $env:EDU_ROOT 'data.csv'
+if (-not $completed -or -not (Test-Path $checkFile) -or -not (Test-Path $export)) {
+    $results['main.sas'].Errors += 'Education pipeline did not complete or create required reports.'
+} else {
+    $checks = @(Import-Csv $checkFile)
+    $unique = @($checks.check_name | Sort-Object -Unique)
+    $schools = @(Import-Csv $export)
+    $schoolCount = [math]::Min(500.0,[math]::Ceiling([int]$env:EDU_COUNT/20.0))
+    if ($schools.Count -ne $schoolCount -or ($schools | Measure-Object students -Sum).Sum -ne [int]$env:EDU_COUNT) {
+        $results['main.sas'].Errors += 'Exported school and enrollment counts do not reconcile.'
+    }
+    if ($unique.Count -ne 29 -or $checks.Count -ne 29 -or @($checks | Where-Object { $_.status -ne 'PASS' }).Count) {
+        $results['main.sas'].Errors += 'Missing or failed education reconciliation checks.'
+    }
 }
 
 # ---- report -------------------------------------------------------------------
@@ -104,5 +157,18 @@ $junit = @('<?xml version="1.0" encoding="UTF-8"?>',
            "<testsuite name=""sas_run"" tests=""$($cases.Count)"" failures=""$failed"">") + $cases + '</testsuite>'
 Set-Content -Path (Join-Path $out 'junit.xml') -Value $junit -Encoding UTF8
 
+# Retain evidence for this partition even when a later invocation reuses ci_out.
+Copy-Item -LiteralPath $log,(Join-Path $out 'summary.txt'),(Join-Path $out 'junit.xml') -Destination $env:EDU_ROOT
 if ($failed -gt 0 -or $exitCode -ge 2) { exit 1 }
+
+# Publish only the successful annual partition. Other academic years stay intact.
+$yearRoot = Split-Path $env:EDU_ROOT -Parent
+$pointer = Join-Path $yearRoot 'LATEST.txt'
+$pending = Join-Path $yearRoot "$runId.tmp"
+[IO.File]::WriteAllText($pending, $runId)
+if (Test-Path -LiteralPath $pointer) {
+    [IO.File]::Replace($pending, $pointer, (Join-Path $env:EDU_ROOT 'previous-run.txt'))
+} else {
+    [IO.File]::Move($pending, $pointer)
+}
 exit 0

@@ -1,4 +1,42 @@
-# SAS Workflow Automation
+# SAS Workflow Automation | Education ETL and CI/CD
+
+Build a reproducible annual education dataset with SAS 9.4. Generate or replay seven synthetic source tables, validate keys and values, and publish student-year and school-year tables. The existing SAS examples, pull request checks, approval process and release rollback remain available.
+
+[System design and data dictionary](docs/education-etl.md) ? [SAS driver](main.sas) ? [Sample school report](data/sample/school_year_2026.csv) ? [29 checks](data/sample/checks_2026.csv)
+
+## Quick start
+
+From Windows PowerShell in this repository with SAS 9.4 installed, run one of these commands.
+
+```powershell
+# Education pipeline only, 100 synthetic students
+powershell -NoProfile -File ci/run_sas.ps1 -EducationOnly -ProfileName unit
+
+# Full CI run, including the original numbered programs and 1,000 synthetic students
+powershell -NoProfile -File ci/run_sas.ps1
+
+# Release smoke test, replay, failure cases and annual partition isolation
+powershell -NoProfile -File tests/test_education.ps1
+```
+
+The runner prints a unique output folder for every run. Find the current school CSV at
+`ci_out/education/<year>/<run_id>/data.csv` using the run ID in that year's `LATEST.txt`.
+The annual school table reports enrollment, test counts, average scores and pass, attendance and graduation rates.
+All indicators are illustrative. Use synthetic data only.
+
+## Education system design
+
+| Layer | Implementation |
+| --- | --- |
+| Configuration | [config](config/) sets the year, seed, population and descriptive business rules |
+| Extract | [01_extract](src/01_extract/) generates raw tables or replays an existing SAS snapshot |
+| Stage | [02_stage](src/02_stage/) standardizes fields, validates domains and captures duplicates |
+| Transform and load | [03_transform](src/03_transform/) validates joins, computes indicators and loads SAS tables and CSV |
+| Controls | [macros](macros/) records reconciliation results and blocks invalid loads |
+
+The [local test record](docs/education-etl.md#validation-evidence) includes a million-student run with four million assessments. The default CI profile stays small. New SAS modules are linted in driver order and packaged with both Windows and artifact releases. The repair agent retains its original write boundary of numbered root programs. Changes to education logic and controls require human review.
+
+## Existing automation and release workflow
 
 **CI/CD for SAS 9.4 programs, with an AI repair agent and a controlled release process.**
 
@@ -351,7 +389,7 @@ Every release goes into its own folder. The upper window below is an older relea
 
 ## Next: applied statistics on the same pipeline
 
-The programs here are deliberately small. The same lint and run jobs are meant to protect statistical work, for example:
+The original SASHELP.CLASS programs are deliberately small. The same lint and run jobs are meant to protect statistical work, for example:
 
 - descriptive statistics and confidence intervals (`PROC UNIVARIATE`, `PROC MEANS`);
 - regression and diagnostics (`PROC REG`, `PROC GLM`, `PROC LOGISTIC`), and mixed models (`PROC MIXED`);

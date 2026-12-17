@@ -76,7 +76,7 @@ def check_file(path, created):
     errors, warnings = [], []
     text = path.read_text(encoding="utf-8", errors="replace")
 
-    if not NAME_RE.match(path.name):
+    if path.name != "main.sas" and not NAME_RE.match(path.name):
         warnings.append("R1 file name should look like NN_name.sas (e.g. 04_age_groups.sas)")
 
     first_line = next((l.strip() for l in text.splitlines() if l.strip()), "")
@@ -143,7 +143,17 @@ def main():
     if exclude_file.exists():
         exclude = {l.strip() for l in exclude_file.read_text().splitlines()
                    if l.strip() and not l.startswith("#")}
-    files = sorted(p for p in ROOT.glob("*.sas") if p.name not in exclude)
+    files = sorted(p for p in ROOT.glob("*.sas") if p.name not in exclude and p.name != "main.sas")
+    driver = ROOT / "main.sas"
+    if not driver.exists() and (ROOT / "src").exists():
+        sys.exit("FAIL missing education driver main.sas")
+    if driver.exists():
+        includes = re.findall(r'^%include "([^"]+)";', driver.read_text(), re.M)
+        modules = sorted(p.relative_to(ROOT).as_posix() for folder in ("config", "macros", "src")
+                         for p in (ROOT / folder).rglob("*.sas"))
+        if includes != modules or not modules:
+            sys.exit("FAIL main.sas must include each education module once in pipeline order")
+        files.extend([driver, *(ROOT / name for name in includes)])
     print(f"Checking {len(files)} SAS program(s) in run order...\n")
 
     created, failed = set(), 0

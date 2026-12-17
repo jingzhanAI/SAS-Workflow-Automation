@@ -1,0 +1,24 @@
+/* Limit each dated feed to the selected year. Keep the raw snapshot intact. */
+data work.enrollment_in;
+  set raw.enrollment;
+  where academic_year=&edu_year;
+run;
+data work.assessments_in;
+  set raw.assessments;
+  where academic_year=&edu_year;
+run;
+data work.attendance_in;
+  set raw.attendance;
+  where academic_year=&edu_year;
+run;
+data work.graduation_in;
+  set raw.graduation;
+  where academic_year=&edu_year;
+run;
+%check_count(raw.students,&edu_n);
+%check_count(raw.schools,&edu_schools);
+%check_count(raw.districts,&edu_districts);
+%check_count(raw.enrollment,&edu_n);
+%check_count(raw.assessments,4*&edu_n);
+%check_count(raw.attendance,&edu_n);
+%check_count(raw.graduation,floor(&edu_n/12));

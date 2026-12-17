@@ -40,6 +40,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python ci/lint_sas.py
+      - run: python -m unittest discover -s tests -p test_education_lint.py
 
   sas_run:
     needs: sas_lint
@@ -96,6 +97,7 @@ jobs:
           $dest = Join-Path $prod "releases\$sha"
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
           Copy-Item -Path "[0-9][0-9]_*.sas" -Destination $dest
+          Copy-Item -Path main.sas,config,macros,src -Destination $dest -Recurse -Force
           Write-Host "Copied the programs to $dest (not live yet: CURRENT.txt is unchanged)"
 
       - name: Smoke test - run the programs from the release folder
@@ -149,7 +151,7 @@ jobs:
       - name: Collect the programs
         run: |
           mkdir release
-          cp [0-9][0-9]_*.sas release/
+          cp -R [0-9][0-9]_*.sas main.sas config macros src release/
           echo "Released $(ls release | wc -l) programs from commit ${GITHUB_SHA::7}"
       - uses: actions/upload-artifact@v4
         with:
