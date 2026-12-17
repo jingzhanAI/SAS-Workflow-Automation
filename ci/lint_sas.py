@@ -156,6 +156,7 @@ def main():
         files.extend([driver, *(ROOT / name for name in includes)])
     print(f"Checking {len(files)} SAS program(s) in run order...\n")
 
+    files.extend(sorted((ROOT / "reports").glob("*.sas")))
     created, failed = set(), 0
     for path in files:
         errors, warnings = check_file(path, created)

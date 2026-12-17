@@ -1,0 +1,36 @@
+<style>
+#tools { position:sticky; top:0; z-index:10; background:#17365d; padding:14px; color:white; font:15px Arial; }
+#tools input,#tools select,#tools button { padding:6px; margin:4px; border:0; border-radius:3px }
+#tools button { background:#9de6da; color:#123455; cursor:pointer }
+#tools a { color:white; margin:0 8px }
+</style>
+<script>
+(() => {
+  const tables = Array.from(document.querySelectorAll('table')).filter(t=>t.tHead && t.tBodies.length);
+  const schools = tables.find(t=>t.tHead.textContent.includes('School ID'));
+  if (!schools) return;
+  const tools = document.createElement('nav');
+  tools.id='tools';
+  tools.innerHTML='<strong>School explorer</strong> <select aria-label="District"><option value="">All districts</option></select><input type="search" aria-label="School" placeholder="School name or ID"><button>Reset</button> <span aria-live="polite"></span> <a href="#school-list">Schools</a> Filters apply to school rows only.';
+  document.body.prepend(tools);
+  schools.id='school-list';
+  schools.style.scrollMarginTop='100px';
+  const select=tools.querySelector('select'), input=tools.querySelector('input');
+  const rows=Array.from(schools.tBodies[0].rows);
+  const cell=(r,i)=>r.cells[i].textContent.trim();
+  for (const name of [...new Set(rows.map(r=>cell(r,0)))].sort()) select.add(new Option(name,name));
+  function filter(){
+    let n=0;
+    for(const r of rows){
+      r.hidden=!!((select.value && cell(r,0)!==select.value) ||
+          !(cell(r,1)+' '+cell(r,2)).toLowerCase().includes(input.value.trim().toLowerCase()));
+      if(!r.hidden) n++;
+    }
+    tools.querySelector('span').textContent=n+' of '+rows.length+' schools';
+  }
+  select.onchange=filter;
+  input.oninput=filter;
+  tools.querySelector('button').onclick=()=>{select.value='';input.value='';filter()};
+  filter();
+})();
+</script>

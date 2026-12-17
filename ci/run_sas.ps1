@@ -171,8 +171,22 @@ if ($completed -and (Test-Path $export)) {
         $results['main.sas'].Errors += "Statistical gate blocked: $_"
     }
 }
+$odsSummary = 'ODS reports NOT RUN'
+$problems = @($results.Values | Where-Object { $_.Errors.Count -or ($failOnWarn -and $_.Warnings.Count) })
+if (!$problems.Count -and $exitCode -lt 2 -and $completed) {
+    try {
+        & $python -I (Join-Path $PSScriptRoot 'reporting.py') $sasExe
+        if ($LASTEXITCODE -ne 0 -or !(Test-Path "$env:EDU_ROOT\reports\dashboard.html")) {
+            throw 'Missing or invalid reports. Check reports.log and validator output.'
+        }
+        $odsSummary = 'ODS reports PASS (PDF, Excel, HTML5)'
+    } catch {
+        $odsSummary = 'ODS reports FAIL'
+        $results['main.sas'].Errors += "Reporting blocked: $_"
+    }
+}
 # ---- report -------------------------------------------------------------------
-$report = @("SAS exit code: $exitCode", $statSummary, "Quality checks: $($dqRows.Count)/$($required.Count)")
+$report = @("SAS exit code: $exitCode", $statSummary, $odsSummary, "Quality checks: $($dqRows.Count)/$($required.Count)")
 $report += @($dqRows | Where-Object severity -ne 'info' | ForEach-Object { "$($_.severity) $($_.message)" })
 $failed = 0
 $cases = @()

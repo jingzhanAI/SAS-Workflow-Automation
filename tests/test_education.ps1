@@ -7,7 +7,7 @@ New-Item -ItemType Directory -Path $release -Force | Out-Null
 Push-Location $repo
 try {
     Copy-Item -Path "[0-9][0-9]_*.sas" -Destination $release
-    Copy-Item -Path main.sas,config,expected,macros,src -Destination $release -Recurse -Force
+    Copy-Item -Path main.sas,config,expected,macros,src,reports -Destination $release -Recurse -Force
 } finally { Pop-Location }
 
 function Invoke-EducationCase([string]$label, [string[]]$options, [string]$expectedFailure) {
@@ -28,6 +28,13 @@ function Invoke-EducationCase([string]$label, [string[]]$options, [string]$expec
     $csv = Join-Path $folder 'data.csv'
     if (-not (Test-Path "$folder\sas.log")) { throw "No archived log for $label" }
     [xml]$xml = Get-Content ci_out\junit.xml -Raw
+    if ($expectedFailure) {
+        if (Test-Path "$folder\reports") { throw "Reports exposed for failure: $label" }
+    } else {
+        foreach ($file in 'performance.xlsx','executive.pdf','dashboard.html') {
+            if (!(Test-Path "$folder\reports\$file")) { throw "Missing $file in $folder. $output" }
+        }
+    }
     if ($expectedFailure -eq 'statistics') {
         $stats = Get-Content "$packet\stat_result.json" -Raw | ConvertFrom-Json
         $slope = $stats.checks | Where-Object metric -eq 'slope'
