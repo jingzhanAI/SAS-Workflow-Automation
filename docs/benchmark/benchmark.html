@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Texas education simulation | SAS benchmark</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9eff3;color:#132f48;font:15px/1.45 Arial,sans-serif}
+section{margin:24px auto;background:white;max-width:890px;padding:36px 46px;border-top:7px solid #156d77}
+header,footer{display:flex;justify-content:space-between;letter-spacing:1px;font-size:12px;font-weight:bold;color:#156d77}
+h1{font-size:32px;line-height:1.12;margin:18px 0 10px}h2{font-size:19px;margin:24px 0 6px}
+p{margin:7px 0 11px}aside{padding:14px 17px;background:#edf7f6;border-left:4px solid #168880}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{text-align:right;padding:8px 5px;border-bottom:1px solid #d7e1e6}th{font-size:12px;background:#f0f4f7}
+td:first-child,th:first-child,th:nth-child(2):has(+th:nth-child(3):nth-last-child(2)){text-align:left}
+.bar{width:30%}i{display:block;height:11px;background:#187b80}small,footer{display:block;margin-top:10px;color:#476175}
+footer{border-top:1px solid #b4c6d1;padding-top:12px;letter-spacing:0}
+@page{size:letter;margin:13mm}@media print{body{background:white;font-size:10pt;print-color-adjust:exact}
+section{margin:0;padding:17px 5px;break-after:page}section:last-child{break-after:auto}h1{font-size:23pt}}
+@media(max-width:600px){section{padding:18px 10px}.bar{width:12%}table{font-size:12px}}
+</style><body><section>
+<header><span>SAS PERFORMANCE ENGINEERING</span><span>01 / 02</span></header>
+<h1>Joining a synthetic Texas graduating class</h1>
+<p>1,000,000 graduates · 1,075 fictional districts · 8 rounds · seed 2025</p>
+<aside><b>PROC SQL JOIN</b> had the lowest median full-join time at <b>0.4755 seconds</b>.
+All 88 exact comparisons passed with PROC COMPARE SYSINFO=0.</aside>
+<h2>01 &nbsp; Full cohort enrichment</h2>
+<p>Attach district name, region, county and participation band to every graduate. Shorter bars indicate less time.</p>
+<table><tr><th>Method</th><th>Wall time</th><th>Median (s)</th><th>Range (s)</th></tr><tr><td>PROC SQL JOIN</td><td class="bar"><i style="width:28.18%"></i></td><td>0.4755</td><td>0.1670 – 4.2910</td></tr><tr><td>Hash object</td><td class="bar"><i style="width:40.89%"></i></td><td>0.6900</td><td>0.2260 – 0.8890</td></tr><tr><td>DATA step MERGE</td><td class="bar"><i style="width:78.52%"></i></td><td>1.3250</td><td>0.4730 – 4.3370</td></tr><tr><td>Indexed KEY= lookup</td><td class="bar"><i style="width:100.00%"></i></td><td>1.6875</td><td>1.4380 – 4.0480</td></tr></table><p>Two four-round runs on the same host. Fastest in each round: PROC SQL JOIN (5), Hash object (3). Both runs contribute all observed timings.</p>
+<small>MERGE includes sorting the student table. The dimension is already in key order. Hash includes creation.
+KEY= uses a prebuilt unique index. Its separate median build cost was 0.0055 s.
+Ordering for verification is excluded for every method.</small>
+<h2>02 &nbsp; One district, five requests per measurement</h2>
+<p>District 000538 selected 619 of 1,000,000 rows (0.062%) per request.</p>
+<table><tr><th>Method</th><th>Wall time</th><th>Median (s)</th><th>Range (s)</th></tr><tr><td>District index</td><td class="bar"><i style="width:46.09%"></i></td><td>0.1120</td><td>0.0560 – 0.3390</td></tr><tr><td>Sequential scan</td><td class="bar"><i style="width:100.00%"></i></td><td>0.2430</td><td>0.1670 – 0.3470</td></tr></table>
+<p>Scan time divided by indexed time was <b>2.17×</b>.
+Building the student index took 0.1740 s. Estimated break-even is 6.6 queries at this selectivity.</p>
+<footer>Synthetic test participation &nbsp; SAT 576,301 / ACT 321,479 / both 176,378 / distinct 721,402.
+Counts use the Class of 2025 calibration bands. No actual student or district records were loaded.</footer>
+</section><section>
+<header><span>STORAGE AND CONCURRENCY</span><span>02 / 02</span></header>
+<h1>Storage cost and parallel execution</h1>
+<h2>03 &nbsp; Compression on the enriched table</h2>
+<table><tr><th>COMPRESS</th><th>MiB</th><th>Space saved</th><th>Write (s)</th><th>Read (s)</th></tr><tr><td>NO</td><td>114.75</td><td>0.0%</td><td>0.1930</td><td>0.9065</td></tr><tr><td>CHAR</td><td>74.25</td><td>35.3%</td><td>0.5230</td><td>0.9195</td></tr><tr><td>BINARY</td><td>76.69</td><td>33.2%</td><td>0.4850</td><td>0.8015</td></tr></table>
+<p><b>CHAR</b> produced the smallest SAS data file. Read timings include copying all rows to
+uncompressed WORK. File sizes use physical bytes from the final round.</p>
+<h2>04 &nbsp; Two equal partitions, two SAS sessions</h2>
+<table><tr><th>Method</th><th>Wall time</th><th>Median (s)</th><th>Range (s)</th></tr><tr><td>Concurrent sessions</td><td class="bar"><i style="width:90.68%"></i></td><td>0.9619</td><td>0.7025 – 1.2054</td></tr><tr><td>Sequential sessions</td><td class="bar"><i style="width:100.00%"></i></td><td>1.0607</td><td>0.9857 – 1.4201</td></tr></table>
+<p>Serial time divided by concurrent time was <b>1.10×</b>. The two hash steps overlapped
+in 8 of 8 rounds, with a median overlap of 0.2850 s.</p>
+<small>Both schedules include process startup, hash creation, output writes and shutdown. Each writes two independent
+shards. A separate SAS session streams them in order for verification. No consolidation cost is included.</small>
+<h2>05 &nbsp; What the measurements cover</h2>
+<p>Rows use a skewed distribution over six-character district codes. The reference is created during generation.
+Every join and decompressed table is compared row by row. The filtered subset is verified against a separate scan.</p>
+<p>Local caches remain enabled. The runner rotates join and compression order and alternates the order of the two
+partition schedules. The ranges show observed minima and maxima. Small differences may reflect background load.</p>
+<aside>Use these measurements for this workload. Confirm index selectivity, storage constraints and available
+SAS sessions on the intended host before changing production settings.</aside>
+<footer>SAS 9.04.01M7P080520 · 8 logical processors · 2026-12-17T17:57:53 UTC<br>
+Source: local workspace · See trials.csv and benchmark.json for all timings.</footer>
+</section></body></html>

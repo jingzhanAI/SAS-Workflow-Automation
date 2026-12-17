@@ -20,7 +20,7 @@ Phases 1 through 3 shipped together in [fda5482](https://github.com/jingzhanAI/S
 | **Phase 6** | Delivered | Statistical validation and regression testing | [Macros](macros/03_statistics.sas) / [SAS checks](src/04_statistics/40_validate.sas) / [Python](ci/stat_validate.py) |
 | **Phase 7** | Delivered | ODS Excel, PDF and HTML5 reporting | [SAS reports](reports/50_publish.sas) / [Publication checks](ci/reporting.py) / [Guide](docs/reporting.md) |
 | **Phase 8** | Delivered | Job ledger, restart, retries and rollback | [Coordinator](ci/recovery.py) / [Recovery guide](docs/recovery.md) / [Tests](tests/test_recovery.ps1) |
-| **Phase 9** | Planned | Compare SQL joins, DATA step merges and hash lookups | Baseline: [ETL timings](docs/education-etl.md#validation-evidence) |
+| **Phase 9** | Delivered | SAS performance engineering on one million synthetic graduates | [Benchmark](benchmark/) / [Methodology](docs/performance.md) / [Report](docs/benchmark/benchmark.pdf) |
 | **Phase 10** | Planned | Connect all five agents to the release workflow | [Evidence contract](docs/quality.md) / [Companion agent project](https://github.com/jingzhanAI/SAS-Agentic-AI-system) |
 
 ## System architecture
@@ -166,6 +166,10 @@ These are recorded results for specific commits. Each link opens the correspondi
 **Scale test.** The [original ETL benchmark](docs/education-etl.md#validation-evidence) processed one million students and four million assessments in 25.41 seconds of local SAS time. It predates the warehouse and statistical checks. The default CI profile uses 1,000 students and 50 schools.
 
 **Statistical evidence.** The [Phase 6 reference](expected/ci_2026.csv) covers N, mean score, sample standard deviation, intercept, slope and R squared. The largest absolute difference between SAS and Python was 5.33 × 10⁻¹³ against a [tolerance](config/stat_tolerance.csv) of 10⁻⁸. Counts must match exactly. Other profiles, years, seeds and replay inputs use dynamic checks described in [statistical validation](docs/statistics.md).
+
+## Performance engineering
+
+The [eight-round benchmark](docs/performance.md) uses a separate synthetic graduating class calibrated to Texas district participation patterns. All 88 exact comparisons passed. SQL had the lowest median full join time (0.4755 s). Hash won three rounds. Indexing helped selective requests, CHAR compression saved 35.3% of disk space and two concurrent SAS sessions reduced median schedule time by 9.3%. [Download PDF](docs/benchmark/benchmark.pdf) or inspect the [trial timings](docs/benchmark/trials.csv).
 
 ## Recovery and large-sample demonstration
 

@@ -22,6 +22,13 @@ class PipelineLintTests(unittest.TestCase):
         return subprocess.run([sys.executable, str(script), str(self.root)],
                               capture_output=True, text=True)
 
+    def test_key_unique(self):
+        body = "/* lookup */ data work.hit; set work.lookup key=id / unique; run;"
+        self.module.write_text(body)
+        self.assertIn("R5", self.lint().stdout)
+        self.module.write_text("/* valid */ data work.lookup; set sashelp.class; run;" + body)
+        self.assertEqual(self.lint().returncode, 0)
+
     def test_nested_r6(self):
         self.assertEqual(self.lint().returncode, 0)
         self.module.write_text('/* prohibited */\nproc http; run;')

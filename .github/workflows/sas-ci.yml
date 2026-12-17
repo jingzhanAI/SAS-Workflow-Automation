@@ -43,6 +43,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_education_lint.py
       - run: python -m unittest discover -s tests -p test_statistics.py
       - run: python -m unittest discover -s tests -p test_recovery.py
+      - run: python -m unittest discover -s tests -p test_benchmark.py
       - name: Restrict baseline and validator changes to owner PRs
         if: github.event_name == 'pull_request' && github.event.pull_request.user.login != github.repository_owner
         env:
@@ -60,7 +61,7 @@ jobs:
       (github.event_name != 'pull_request' ||
        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, windows, sas]
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -91,6 +92,20 @@ jobs:
           path: ci_out/dev-reports/
           if-no-files-found: error
           retention-days: 7
+      - name: Benchmark one million synthetic graduates
+        if: github.event_name != 'pull_request'
+        shell: powershell
+        env:
+          SAS_EXE: ${{ vars.SAS_EXE }}
+        run: python benchmark/run.py --rows 1000000 --rounds 4
+      - name: Publish verified SAS benchmark
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sas-benchmark-1m
+          path: ci_out/benchmark/*/*
+          if-no-files-found: error
+          retention-days: 30
       - name: Publish agent evidence for the tested commit
         if: always()
         uses: actions/upload-artifact@v4
@@ -148,7 +163,7 @@ jobs:
           $dest = Join-Path $prod "releases\$sha"
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
           Copy-Item -Path "[0-9][0-9]_*.sas" -Destination $dest
-          Copy-Item -Path main.sas,config,expected,macros,src,reports -Destination $dest -Recurse -Force
+          Copy-Item -Path main.sas,config,expected,macros,src,reports,benchmark -Destination $dest -Recurse -Force
           Write-Host "Copied the programs to $dest (not live yet: CURRENT.txt is unchanged)"
 
       - name: Smoke test - run the programs from the release folder
@@ -202,7 +217,7 @@ jobs:
       - name: Collect the programs
         run: |
           mkdir release
-          cp -R [0-9][0-9]_*.sas main.sas config expected macros src reports release/
+          cp -R [0-9][0-9]_*.sas main.sas config expected macros src reports benchmark release/
           echo "Released $(ls release | wc -l) programs from commit ${GITHUB_SHA::7}"
       - uses: actions/upload-artifact@v4
         with:

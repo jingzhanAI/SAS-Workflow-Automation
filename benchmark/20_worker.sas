@@ -1,0 +1,20 @@
+/* Identical contiguous partitions in both serial and concurrent runs. */
+options fullstimer;
+libname bench "%sysget(BENCH_ROOT)" access=readonly;
+libname shard "%sysget(BENCH_SHARD)";
+%let first=%sysget(BENCH_FIRST);
+%let last=%sysget(BENCH_LAST);
+%let started=%sysfunc(datetime(),best32.);
+data shard.joined;
+  if 0 then set bench.district;
+  if _n_=1 then do;
+    declare hash h(dataset:'bench.district');
+    h.defineKey('district');
+    h.defineData('district_name','region','county','band');
+    h.defineDone();
+  end;
+  set bench.students(firstobs=&first obs=&last);
+  if h.find() ne 0 then abort cancel 8;
+run;
+%put BENCH_INTERVAL &started %sysfunc(datetime(),best32.);
+%put BENCH_COMPLETE;

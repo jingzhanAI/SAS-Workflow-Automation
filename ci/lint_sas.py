@@ -112,7 +112,9 @@ def check_file(path, created):
         # R5: datasets read, then datasets written
         uses = []
         if first in ("set", "merge"):
-            uses += [t for t in strip_options(stmt).split()[1:] if "=" not in t]
+            # SET ... KEY=index / UNIQUE ends the input data set list.
+            inputs = re.split(r"\s+key\s*=", strip_options(stmt), maxsplit=1, flags=re.I)[0]
+            uses += [t for t in inputs.split()[1:] if "=" not in t]
         for regex in USE_RES:
             uses += regex.findall(stmt)
         for name in uses:
@@ -154,9 +156,10 @@ def main():
         if includes != modules or not modules:
             sys.exit("FAIL main.sas must include each education module once in pipeline order")
         files.extend([driver, *(ROOT / name for name in includes)])
+    files.extend(sorted((ROOT / "reports").glob("*.sas")))
+    files.extend(sorted((ROOT / "benchmark").glob("*.sas")))
     print(f"Checking {len(files)} SAS program(s) in run order...\n")
 
-    files.extend(sorted((ROOT / "reports").glob("*.sas")))
     created, failed = set(), 0
     for path in files:
         errors, warnings = check_file(path, created)
