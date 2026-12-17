@@ -20,7 +20,7 @@ flowchart LR
     C -->|Success| P[Update annual pointer]
 ```
 
-[main.sas](../main.sas) defines the module order. The PowerShell runner creates a fresh run directory, passes settings through the process environment and includes the driver in the same SAS session as the original programs. The education pipeline uses its own RAW, STAGE and MART libraries. Temporary extracts and SQL summaries live in WORK.
+[main.sas](../main.sas) defines the module order. The PowerShell runner creates a fresh run directory, passes settings through the process environment and includes the driver in the same SAS session as the original programs. The education pipeline uses its own RAW, STAGE, DW and MART libraries. Temporary extracts and SQL summaries live in WORK.
 
 | Module | Purpose |
 | --- | --- |
@@ -30,7 +30,8 @@ flowchart LR
 | [Extraction](../src/01_extract/11_extract.sas) | Filter annual feeds and check the source counts |
 | [Staging](../src/02_stage/20_clean.sas) | Normalize subjects and school names, validate domains and retain duplicate evidence |
 | [Transformation](../src/03_transform/30_join.sas) | Reduce assessments before joining and verify references |
-| [Load](../src/03_transform/31_load.sas) | Reconcile student, test and senior totals, then load both SAS tables and the CSV |
+| [Warehouse](warehouse.md) | Resolve dimension versions, append annual facts and validate policy outcomes |
+| [Load](../src/03_transform/33_load.sas) | Reconcile student, test and senior totals, then load both SAS tables and the CSV |
 
 ## Data dictionary and grain
 
@@ -57,7 +58,7 @@ IDs, year, grade and measures are numeric. Subject and names are character field
 | students | Count of student-year rows |
 | assessments | Sum of student test counts |
 | avg_score | Total points divided by assessments |
-| pass_rate | Count of scores at or above 70 divided by assessments |
+| pass_rate | Count of scores at or above the configured cutoff (70 in 2026) divided by assessments |
 | attendance_rate | Total present days divided by total possible days |
 | seniors | Count of nonmissing graduation outcomes |
 | graduation_rate | Mean of senior flags, missing when no seniors are present |
@@ -99,8 +100,8 @@ Local SAS 9.4 M7 runs on 2026-12-17 produced the following results. Timings are 
 | --- | ---: | ---: | ---: | --- |
 | unit | 100 | 400 | 5 | Identical file hashes for two seeded runs and raw replay |
 | ci | 1,000 | 4,000 | 50 | Full release passed, including 13 legacy programs |
-| dev | 100,000 | 400,000 | 500 | 29 checks passed in 3.92 seconds |
-| performance | 1,000,000 | 4,000,000 | 500 | 29 checks passed in 25.41 seconds |
+| dev | 100,000 | 400,000 | 500 | Pre-warehouse 29 checks passed in 3.92 seconds |
+| performance | 1,000,000 | 4,000,000 | 500 | Pre-warehouse 29 checks passed in 25.41 seconds |
 
 The duplicate enrollment, score of 101 and orphan school cases each caused a nonzero exit, a failing JUnit case and no school CSV. The last successful pointers for both years remained unchanged.
 See the [sample output](../data/sample/school_year_2026.csv) and [reconciliation checks](../data/sample/checks_2026.csv).

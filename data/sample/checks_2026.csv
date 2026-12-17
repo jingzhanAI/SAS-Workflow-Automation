@@ -1,4 +1,6 @@
 check_name,actual,expected,status
+work.invalid_rules,0,0,PASS
+work.bad_rules,0,0,PASS
 raw.students,1000,1000,PASS
 raw.schools,50,50,PASS
 raw.districts,5,5,PASS
@@ -24,6 +26,13 @@ stage.dup_graduation,0,0,PASS
 stage.dup_assessments,0,0,PASS
 stage.student_year,1000,1000,PASS
 stage.bad_links,0,0,PASS
+work.invalid_history,0,0,PASS
+work.active_schools,50,50,PASS
+work.enroll_add,1000,1000,PASS
+work.grad_add,83,83,PASS
+work.test_add,4000,4000,PASS
+work.failed_years,0,0,PASS
+work.report_rows,1000,1000,PASS
 work.school_year,50,50,PASS
 loaded_students,1000,1000,PASS
 loaded_assessments,4000,4000,PASS

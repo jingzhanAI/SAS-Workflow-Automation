@@ -60,6 +60,12 @@ jobs:
           SAS_EXE: ${{ vars.SAS_EXE }}
           FAIL_ON_WARNING: ${{ vars.FAIL_ON_WARNING }}
         run: powershell -NoProfile -ExecutionPolicy Bypass -File ci/run_sas.ps1
+      - name: Verify warehouse history and policy failure gates
+        shell: powershell
+        env:
+          SAS_EXE: ${{ vars.SAS_EXE }}
+          FAIL_ON_WARNING: ${{ vars.FAIL_ON_WARNING }}
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_education.ps1
       - name: Show the check summary on the run page
         if: always()
         shell: powershell
@@ -73,7 +79,9 @@ jobs:
         if: always()
         with:
           name: ci_out
-          path: ci_out/
+          path: |
+            ci_out/
+            !ci_out/release-test-*/**
           retention-days: 7
 
   deploy_local:

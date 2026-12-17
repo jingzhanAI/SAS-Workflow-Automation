@@ -1,8 +1,12 @@
-# SAS Workflow Automation | Education ETL and CI/CD
+# SAS Workflow Automation | Education ETL, Data Warehouse and CI/CD
 
 Build a reproducible annual education dataset with SAS 9.4. Generate or replay seven synthetic source tables, validate keys and values, and publish student-year and school-year tables. The existing SAS examples, pull request checks, approval process and release rollback remain available.
 
-[System design and data dictionary](docs/education-etl.md) ? [SAS driver](main.sas) ? [Sample school report](data/sample/school_year_2026.csv) ? [29 checks](data/sample/checks_2026.csv)
+[System design and data dictionary](docs/education-etl.md) ? [SAS driver](main.sas) ? [Sample school report](data/sample/school_year_2026.csv) ? [38 checks](data/sample/checks_2026.csv)
+
+## Phase 4 | Education warehouse
+
+[Star schema, history and annual policies](docs/warehouse.md) | [Business rules](config/rules.csv)
 
 ## Quick start
 
@@ -280,7 +284,7 @@ Each release folder also keeps the smoke-test log (`ci_out\summary.txt`) as evid
 - One PC runs one SAS job at a time, and the local release folder stands in for a real production server. The same design can scale with more runners, or deploy to SAS Viya.
 - The smoke test mostly repeats the CI run when production is on the same machine. It becomes more valuable when production is elsewhere.
 
-## Quick start
+## Runner setup
 
 1. **Register the self-hosted runner** on the Windows PC with SAS 9.4 and give it the labels `sas,windows`. Run it as a service under the Windows account that holds the SAS licence.
 2. **Set repository variables:** `SAS_RUNNER=yes` (switches the SAS jobs on), and optionally `SAS_EXE`, `PROD_DIR` (default `C:\sas_prod`) and `FAIL_ON_WARNING`.

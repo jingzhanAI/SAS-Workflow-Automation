@@ -19,6 +19,7 @@ param(
     [ValidateRange(1,2147483646)][int]$Seed=2026,
     [ValidateSet('none','score','orphan','duplicate')][string]$Fault='none',
     [string]$SourceLibrary,
+    [string]$PreviousRun,
     [switch]$EducationOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -55,18 +56,28 @@ if ($SourceLibrary) {
     }
     $env:EDU_SOURCE = $source.FullName
 }
+$env:EDU_PRIOR = 'EMPTY'
+if ($PreviousRun) {
+    $prior = (Get-Item -LiteralPath $PreviousRun).FullName
+    $meta = Get-Content -LiteralPath "$prior\run.json" -Raw | ConvertFrom-Json
+    if ($meta.year -ne ($Year-1) -or $meta.profile -ne $ProfileName -or
+        !(Test-Path -LiteralPath "$prior\warehouse.ready") -or $prior -match '[%&]') {
+        throw 'Specify a successful Phase 4 run of the preceding year and same profile.'
+    }
+    $env:EDU_PRIOR = "$prior\dw"
+}
 $env:EDU_YEAR = "$Year"
 $env:EDU_COUNT = "$(@{unit=100;ci=1000;dev=100000;performance=1000000}[$ProfileName])"
 $env:EDU_SEED = "$Seed"
 $env:EDU_FAULT = $Fault.ToLowerInvariant()
 $runId = [guid]::NewGuid().ToString('N')
 $env:EDU_ROOT = Join-Path $out "education\$Year\$runId"
-foreach ($layer in 'raw','stage','mart') {
+foreach ($layer in 'raw','stage','mart','dw') {
     New-Item -ItemType Directory -Path (Join-Path $env:EDU_ROOT $layer) -Force | Out-Null
 }
 Write-Host "Education run: $env:EDU_ROOT"
 @{run_id=$runId; year=$Year; seed=$Seed; students=[int]$env:EDU_COUNT; profile=$ProfileName;
-  generated=(-not $SourceLibrary); fault=$Fault; commit=$env:GITHUB_SHA} | ConvertTo-Json |
+  previous_run=$PreviousRun; generated=(-not $SourceLibrary); fault=$Fault; commit=$env:GITHUB_SHA} | ConvertTo-Json |
     Set-Content -LiteralPath (Join-Path $env:EDU_ROOT 'run.json') -Encoding UTF8
 
 # ---- build one driver program that %includes them all ----------------------
@@ -125,7 +136,7 @@ if (-not $completed -or -not (Test-Path $checkFile) -or -not (Test-Path $export)
     if ($schools.Count -ne $schoolCount -or ($schools | Measure-Object students -Sum).Sum -ne [int]$env:EDU_COUNT) {
         $results['main.sas'].Errors += 'Exported school and enrollment counts do not reconcile.'
     }
-    if ($unique.Count -ne 29 -or $checks.Count -ne 29 -or @($checks | Where-Object { $_.status -ne 'PASS' }).Count) {
+    if ($unique.Count -ne 38 -or $checks.Count -ne 38 -or @($checks | Where-Object { $_.status -ne 'PASS' }).Count) {
         $results['main.sas'].Errors += 'Missing or failed education reconciliation checks.'
     }
 }
@@ -161,6 +172,7 @@ Set-Content -Path (Join-Path $out 'junit.xml') -Value $junit -Encoding UTF8
 Copy-Item -LiteralPath $log,(Join-Path $out 'summary.txt'),(Join-Path $out 'junit.xml') -Destination $env:EDU_ROOT
 if ($failed -gt 0 -or $exitCode -ge 2) { exit 1 }
 
+Set-Content -LiteralPath (Join-Path $env:EDU_ROOT 'warehouse.ready') -Value $runId
 # Publish only the successful annual partition. Other academic years stay intact.
 $yearRoot = Split-Path $env:EDU_ROOT -Parent
 $pointer = Join-Path $yearRoot 'LATEST.txt'

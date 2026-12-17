@@ -27,7 +27,7 @@ function Invoke-EducationCase([string]$label, [string[]]$options, [string]$expec
             throw "$label did not block as expected. $output"
         }
     } else {
-        if ($code -ne 0 -or $checks.Count -ne 29 -or [int]$xml.testsuite.failures -ne 0) {
+        if ($code -ne 0 -or $checks.Count -ne 38 -or [int]$xml.testsuite.failures -ne 0) {
             throw "$label failed. $output"
         }
         $rows = @(Import-Csv $csv)
@@ -68,4 +68,26 @@ try {
         throw 'A failed run or a different year replaced a published partition'
     }
     Write-Host 'PASS annual partition isolation'
+    $next = @('-ProfileName','ci','-EducationOnly','-Year','2027','-PreviousRun',$smoke)
+    $later = Invoke-EducationCase 'warehouse-2027' $next ''
+    $history = @(Import-Csv "$later\school_history.csv")
+    $old = @($history | Where-Object { $_.school_id -eq '1' -and $_.is_current -eq '0' })
+    $new = @($history | Where-Object { $_.school_id -eq '1' -and $_.is_current -eq '1' })
+    $totals = @(Import-Csv "$later\fact_totals.csv")
+    $prior = Import-Csv "$smoke\fact_totals.csv"
+    if ($history.Count -ne 51 -or $old.Count -ne 1 -or $new.Count -ne 1 -or
+        $old[0].school_sk -eq $new[0].school_sk -or $old[0].valid_to -ne '2027' -or
+        $new[0].valid_from -ne '2027' -or $new[0].school_name -ne 'North Campus' -or
+        $totals.Count -ne 2 -or $totals[0].passes -ne $prior.passes -or
+        [int]$totals[1].passes -ge [int]$prior.passes) { throw 'SCD or annual policy regression' }
+    $after = Invoke-EducationCase 'warehouse-2028' @('-ProfileName','ci','-EducationOnly','-Year','2028','-PreviousRun',$later) ''
+    if (@(Import-Csv "$after\school_history.csv").Count -ne 51 -or
+        @(Import-Csv "$after\fact_totals.csv").Count -ne 3) { throw 'Unchanged school version duplicated' }
+    $rules = Get-Content config\rules.csv -Raw
+    Set-Content config\rules.csv ($rules.Replace('2027,2100','2026,2100')) -Encoding ASCII -NoNewline
+    $null = Invoke-EducationCase 'overlap' $unit 'work.bad_rules'
+    Set-Content config\rules.csv ($rules.Replace('2027,2100','2028,2100')) -Encoding ASCII -NoNewline
+    $null = Invoke-EducationCase 'gap' $unit 'work.bad_rules'
+    Set-Content config\rules.csv ($rules.Replace('0.85','1.85')) -Encoding ASCII -NoNewline
+    $null = Invoke-EducationCase 'invalid' $unit 'work.invalid_rules'
 } finally { Pop-Location }

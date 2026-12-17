@@ -9,7 +9,8 @@
 %let edu_n=%sysget(EDU_COUNT);
 %let edu_seed=%sysget(EDU_SEED);
 %let edu_fault=%sysget(EDU_FAULT);
-%let edu_pass=70;
+libname dw "&edu_root/dw";
+%let edu_prior=%sysget(EDU_PRIOR);
 %let edu_schools=%sysfunc(min(500,%sysfunc(ceil(%sysevalf(&edu_n/20)))));
 %let edu_districts=%sysfunc(ceil(%sysevalf(&edu_schools/10)));
 options fullstimer;

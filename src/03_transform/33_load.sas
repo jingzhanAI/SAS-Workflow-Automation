@@ -5,10 +5,11 @@ proc sql;
          count(*) as students, sum(tests) as assessments,
          sum(points)/sum(tests) as avg_score,
          sum(passes)/sum(tests) as pass_rate,
+         sum(attendance_alert) as attendance_alerts,
          sum(days_present)/sum(days_possible) as attendance_rate,
          count(graduated) as seniors,
          case when count(graduated)>0 then mean(graduated) else . end as graduation_rate
-  from stage.student_year
+  from work.report_rows
   group by academic_year, district_id, district_name, school_id, school_name
   order by school_id;
 quit;
