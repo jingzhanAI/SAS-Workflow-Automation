@@ -42,4 +42,4 @@ dq_result.json contains schema_version, run_id, academic_year, commit, gate, req
 | Data Quality | Read school data with [quality rules](../config/agent_quality.json) |
 | Statistical Testing | Read school data with the [CI-only enrollment baseline](../config/agent_ci_baseline.json) |
 
-The last two agents use their existing check_commit interface with the agents directory, a trusted configuration and the tested SHA. The baseline assumes 1,000 synthetic students in 50 schools with 20 students each. Do not reuse it for other profiles. The first three roles have file contracts for downstream adapters. This repository does not invoke an LLM or grant write privileges. Keep production student data out of CI artifacts.
+The last two agents use their existing check_commit interface with the agents directory, a trusted configuration and the tested SHA. The baseline assumes 1,000 synthetic students in 50 schools with 20 students each. Do not reuse it for other profiles. The [five-agent release gate](phase10.md) runs before warehouse regression tests. This repository does not invoke an LLM or grant write privileges. Keep production student data out of CI artifacts.

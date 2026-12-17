@@ -68,11 +68,40 @@ jobs:
         with:
           python-version: "3.12"
       - name: Run all SAS programs in one session
+        id: primary
         shell: powershell
         env:
           SAS_EXE: ${{ vars.SAS_EXE }}
           FAIL_ON_WARNING: ${{ vars.FAIL_ON_WARNING }}
         run: powershell -NoProfile -ExecutionPolicy Bypass -File ci/run_sas.ps1
+      - name: Load reviewed agent version
+        if: "!cancelled() && (steps.primary.outcome == 'success' || steps.primary.outcome == 'failure')"
+        uses: actions/checkout@v4
+        with:
+          repository: jingzhanAI/SAS-Agentic-AI-system
+          ref: a8407cdff08f3186f35cc35fafc43fed3a4a5aed
+          path: .phase10
+          persist-credentials: false
+      - name: Validate school outputs and verify isolated SAS repair
+        if: "!cancelled() && (steps.primary.outcome == 'success' || steps.primary.outcome == 'failure')"
+        shell: powershell
+        env:
+          SAS_EXE: ${{ vars.SAS_EXE }}
+          PRIMARY: ${{ steps.primary.outcome }}
+        run: |
+          if ($env:PRIMARY -eq 'failure') {
+            python .phase10/release_gate.py . --sha $env:GITHUB_SHA --failed
+            exit 1
+          }
+          python .phase10/release_gate.py . --sha $env:GITHUB_SHA
+      - name: Publish five-agent decisions and SAS evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase10-agents
+          path: ci_out/phase10/
+          if-no-files-found: error
+          retention-days: 7
       - name: Verify warehouse history, quality reports and failure gates
         shell: powershell
         env:

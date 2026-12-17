@@ -8,7 +8,7 @@ This project turns seven synthetic education tables into annual student and scho
 
 ## Delivery roadmap
 
-Phases 1 through 3 shipped together in [fda5482](https://github.com/jingzhanAI/SAS-Workflow-Automation/commit/fda5482). The remaining phases build on that pipeline. For planned phases, links identify existing starting points.
+Phases 1 through 3 shipped together in [fda5482](https://github.com/jingzhanAI/SAS-Workflow-Automation/commit/fda5482). The remaining phases build on that pipeline.
 
 | Phase | Status | Scope | Code and documentation |
 | --- | --- | --- | --- |
@@ -21,7 +21,7 @@ Phases 1 through 3 shipped together in [fda5482](https://github.com/jingzhanAI/S
 | **Phase 7** | Delivered | ODS Excel, PDF and HTML5 reporting | [SAS reports](reports/50_publish.sas) / [Publication checks](ci/reporting.py) / [Guide](docs/reporting.md) |
 | **Phase 8** | Delivered | Job ledger, restart, retries and rollback | [Coordinator](ci/recovery.py) / [Recovery guide](docs/recovery.md) / [Tests](tests/test_recovery.ps1) |
 | **Phase 9** | Delivered | SAS performance engineering on one million synthetic graduates | [Benchmark](benchmark/) / [Methodology](docs/performance.md) / [Report](docs/benchmark/benchmark.pdf) |
-| **Phase 10** | Planned | Connect all five agents to the release workflow | [Evidence contract](docs/quality.md) / [Companion agent project](https://github.com/jingzhanAI/SAS-Agentic-AI-system) |
+| **Phase 10** | Delivered | Five-agent CI checks, fault injection and verified scratch repair | [Integration](docs/phase10.md) / [Companion agent project](https://github.com/jingzhanAI/SAS-Agentic-AI-system) |
 
 ## System architecture
 
@@ -47,7 +47,7 @@ flowchart TB
     Gate --> Evidence[JSON, CSV and JUnit evidence]
 ```
 
-The [standalone Repair Agent](agents/README.md) can propose changes to numbered root SAS programs. The five-agent interface currently exports evidence for Diagnosis, Repair, Audit, Data Quality and Statistical Testing. Running the entire agent sequence automatically is planned for Phase 10.
+The [Phase 10 release gate](docs/phase10.md) checks school exports with Data Quality and Statistical Testing, then exercises Diagnosis, Repair and Audit against a real SAS syntax error in a temporary copy. The default CI run uses deterministic rules. A failed primary batch stays blocked. Production still requires human approval.
 
 ## Data flow
 
